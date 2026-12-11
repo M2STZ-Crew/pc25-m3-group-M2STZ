@@ -1,0 +1,3 @@
+# Treat the raw data files as binary, so Git never changes them (for
+# example their Windows line endings) and never tries to merge them.
+data/raw/** binary

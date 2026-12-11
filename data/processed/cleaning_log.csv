@@ -1,0 +1,9 @@
+step,rows_before,rows_after,reason
+"1. Reshape D1 production and area to long format, and join them",2180,2180,PSA tables are wide (one column per year and semester); production and area have the same rows
+2. Keep provinces and cities (drop region and national totals),2180,1820,"Region and national rows are sums of the provinces, so keeping them would count corn twice"
+3. Remove place-years with no reported data,1820,1662,"Every value is '..' (not reported), e.g. Negros Island Region before 2024"
+4. Add Maguindanao del Norte and del Sur together,1662,1660,PSA reports Maguindanao under 'del Sur' up to 2023 and as two provinces in 2024
+5. Remove exact duplicate rows,1660,1660,distinct() removes rows that are repeated exactly
+6. Keep rows with corn area harvested above 0,1660,1591,Yield (production / area) cannot be computed when no corn was harvested
+7. Join D2 weather by province and year; keep matched rows,1591,1567,Places with no point in the OCHA capitals file have no weather values
+8. Join D5 fertilizer by region and year,1567,1567,left_join() keeps every row; region and year identify one fertilizer row

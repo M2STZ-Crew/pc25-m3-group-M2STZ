@@ -1,0 +1,628 @@
+---
+title: "Industry Analytics & Predictive Dashboard: [GROUP TO WRITE: project title]"
+subtitle: "Sector: Agriculture (corn production in the Philippines)"
+author: "Group M2STZ: Marcella, Justine S.; Moral, Justine Carlo R.; Setenta, Kurt Danielle P.; Tavera, Rhence Bryan E.; Zarate, Kurt Russel B."
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    code_folding: hide
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+library(tidyverse)   # dplyr, ggplot2, tidyr, readr, lubridate
+library(janitor)     # clean_names()
+library(knitr)       # kable(), read_chunk()
+library(here)        # here() builds file paths from the project folder
+library(car)         # leveneTest(), vif(), Anova()
+library(lmtest)      # bptest()
+library(effectsize)  # cohens_d(), eta_squared()
+library(emmeans)     # adjusted means for ANCOVA
+library(caret)       # confusionMatrix()
+library(pROC)        # ROC curve and AUC
+library(forecast)    # ets(), auto.arima(), accuracy()
+set.seed(2027)
+alpha <- 0.05        # significance level for every test in Parts C to G
+
+# The cleaning code is in scripts/01_cleaning.R. read_chunk() reads each
+# "## ---- name ----" section of the script, so every Part A chunk below
+# that has the same name runs that section of the script.
+read_chunk(here("scripts", "01_cleaning.R"))
+```
+
+```{css, echo = FALSE}
+/* Yellow boxes mark the places where the group writes its own text. */
+.group-to-write {
+  background-color: #fff3cd;
+  border-left: 5px solid #d39e00;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+```
+
+# Executive Summary
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the executive summary, at most 1 page, with no code and no jargon: the problem; the four datasets in one sentence each; the 3 to 5 key findings, each with its number; and the recommendations. Write it last, after Parts A to I.]**
+:::
+
+# Introduction
+
+## Problem statement
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the problem statement in 2 to 3 sentences.]**
+:::
+
+## Research questions
+
+::: {.group-to-write}
+**[GROUP TO WRITE: 3 to 5 research questions. Every analysis in Parts C to H must answer at least one of them.]**
+:::
+
+## Decision-maker
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the decision-maker you are advising (for example, a provincial agriculture office) and the decision your results will support.]**
+:::
+
+# Data
+
+## Data inventory
+
+```{r data-inventory}
+data_inventory <- read_csv(here("data", "data_inventory.csv"),
+                           show_col_types = FALSE)
+kable(data_inventory, caption = "Data inventory (data/data_inventory.csv)")
+```
+
+## Data dictionary
+
+```{r data-dictionary}
+data_dictionary <- read_csv(here("data", "data_dictionary.csv"),
+                            show_col_types = FALSE)
+
+# The raw datasets D1 to D5 (their dataset names start with "D")
+data_dictionary |>
+  filter(str_starts(dataset, "D")) |>
+  kable(caption = "Data dictionary of the raw datasets (column names after clean_names(); D2b keeps the names in its shapefile)")
+
+# The cleaned tables saved in data/processed/
+data_dictionary |>
+  filter(!str_starts(dataset, "D")) |>
+  kable(caption = "Data dictionary of the cleaned tables in data/processed/")
+```
+
+## How the datasets were joined
+
+```{r data-join-plan}
+join_plan <- tribble(
+  ~step, ~left_table, ~right_table, ~key, ~join_function,
+  1, "D1a production (long format)", "D1b area harvested (long format)",
+  "croptype, place, region, year", "left_join()",
+  2, "D1 provinces", "D2a weather, summed or averaged to province and year",
+  "province name (upper case) and year", "left_join(), checked with anti_join()",
+  3, "D1 with D2a", "D5 fertilizer, reshaped to region and year",
+  "region and year", "left_join(), checked for missing values",
+  4, "D4a production (long format)", "D4b area harvested (long format)",
+  "croptype, place, region, year", "left_join()",
+  5, "D4 provinces", "D2a weather, then D5 fertilizer",
+  "province and year; then region and year", "inner_join(), then left_join()"
+)
+kable(join_plan, caption = "The joins, in order. Part A shows the row counts before and after each join.")
+```
+
+D2b is not joined to D1: `scripts/00_download_nasa_power.R` uses its province capitals as the points for which NASA POWER weather (D2a) is downloaded. D3 is not joined either: it is the monthly time series for Part H.
+
+# Part A. Data Cleaning
+
+## Import and standardize column names
+
+```{r clean-setup}
+```
+
+```{r clean-import}
+```
+
+```{r data-raw-sizes}
+kable(raw_sizes, format.args = list(big.mark = ","),
+      caption = "Size of each raw dataset after import")
+```
+
+## Structure of each dataset
+
+```{r clean-glimpse}
+```
+
+## Reshape the PSA tables to long format
+
+```{r clean-helpers}
+```
+
+```{r clean-reshape, results = "hide"}
+```
+
+In long format, D1a and D1b have `r nrow(d1_prod_long)` and `r nrow(d1_area_long)` rows, and the joined table has `r nrow(d1_long)` rows.
+
+```{r clean-national}
+```
+
+## Missing values
+
+```{r clean-missing, results = "hide"}
+```
+
+```{r data-missing-table}
+missing_table <- tibble(
+  variable = names(na_before),
+  na_before = na_before,
+  na_after = na_after
+)
+kable(missing_table,
+      caption = "Missing values (NA) per variable in the province and city rows, before and after removing the place-years with no reported data")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: for each variable with missing values, one sentence on the strategy (remove, median or mode imputation, or keep as a category) and why. Key numbers: `r nrow(d1_places) - nrow(d1_reported)` of the `r nrow(d1_places)` province and city rows had no value at all (`r max(na_before)` NAs in each production and area column) and were removed, which leaves `r sum(na_after)` NAs. The fertilizer columns get missing values later, in the D5 join (see "Join D1 with D5").]**
+:::
+
+## Clean the place names
+
+```{r clean-names}
+```
+
+In 2024, PSA lists Negros Occidental, Negros Oriental and Siquijor under the Negros Island Region (NIR). `region_key` follows PSA's grouping in each year, so these three provinces are in NIR in 2024 and in Region VI or Region VII before 2024.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why adding Maguindanao del Norte and del Sur together, and following PSA's yearly region grouping for the Negros provinces, are reasonable choices. Key numbers: Maguindanao has `r nrow(maguindanao)` rows after adding the two parts together; `r nrow(filter(d1_named, region_key == "NIR"))` rows are in NIR, all in 2024.]**
+:::
+
+## Duplicates
+
+```{r clean-duplicates, results = "hide"}
+```
+
+There are `r n_exact_duplicates` exact duplicate rows, and `r nrow(duplicate_keys)` province, croptype and year combinations appear more than once.
+
+## Rows with no area harvested
+
+```{r clean-zero-area}
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why rows with an area harvested of 0 are removed. Key numbers: `r nrow(d1_distinct) - nrow(d1_grown)` of `r nrow(d1_distinct)` rows had an annual area harvested of 0; `r nrow(d1_grown)` rows remain.]**
+:::
+
+## Aggregate the weather data (D2a) to province and year
+
+```{r clean-weather}
+```
+
+D2a has `r nrow(d2_weather_raw)` rows for `r n_distinct(d2_weather_raw$pro_code)` points. After the months are added up (rainfall) or averaged (temperature and humidity), there are `r nrow(weather_year)` point-years.
+
+## Clean the join keys
+
+```{r clean-keys, results = "hide"}
+```
+
+After cleaning, `r nrow(weather_duplicate_keys)` province and year keys appear more than once in the weather table.
+
+## Join D1 with D2a (weather)
+
+```{r clean-join-weather, results = "hide"}
+```
+
+```{r data-join-weather}
+tibble(table = c("D1 before the join", "After left_join() with D2a",
+                 "After keeping the rows that have weather"),
+       rows = c(rows_before_weather, rows_after_weather, nrow(d1_matched))) |>
+  kable(caption = "Rows before and after joining the weather data")
+
+kable(no_weather_summary,
+      caption = "D1 rows with no matching weather row (from anti_join())")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: explain why these rows did not match, and justify removing them. Key numbers: `r nrow(no_weather)` rows from `r paste(unique(no_weather$province), collapse = " and ")`, years `r min(no_weather$year)` to `r max(no_weather$year)`. Neither city has a point in the OCHA capitals file (D2b). From 2021 PSA reports their corn as 0 (see "Rows with no area harvested").]**
+:::
+
+## Join D1 with D5 (fertilizer)
+
+```{r clean-fertilizer, results = "hide"}
+```
+
+```{r clean-join-fertilizer, results = "hide"}
+```
+
+```{r data-join-fertilizer}
+tibble(table = c("D1 rows with weather, before the join",
+                 "After left_join() with D5"),
+       rows = c(rows_before_fert, rows_after_fert)) |>
+  kable(caption = "Rows before and after joining the fertilizer data")
+
+kable(no_fertilizer_summary,
+      caption = "Rows with no fertilizer value after the join, by region and year")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the strategy for the missing fertilizer values (keep as NA and leave these rows out of the models that use fertilizer, impute, or drop the fertilizer variables) and why. Key numbers: `r sum(no_fertilizer_summary$rows)` rows, all in `r paste(unique(no_fertilizer_summary$region_key), collapse = " and ")`, years `r paste(unique(no_fertilizer_summary$year), collapse = " and ")`, where PSA did not report fertilizer use.]**
+:::
+
+## Variable types
+
+```{r clean-types}
+```
+
+## Outliers (IQR rule)
+
+```{r clean-outliers, results = "hide"}
+```
+
+```{r data-outliers}
+kable(iqr_table, digits = 2, format.args = list(big.mark = ","),
+      caption = "IQR limits and the number of values below and above them, by croptype")
+
+analysis_data |>
+  filter(yield_outlier) |>
+  select(province, croptype, year, prod_annual, area_annual, yield_t_ha) |>
+  arrange(croptype, desc(yield_t_ha)) |>
+  kable(digits = 2, caption = "Province-years flagged as yield outliers")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: for each variable in the IQR table, whether you keep, cap or remove its outliers, and why. Key numbers: `r sum(analysis_data$yield_outlier)` yield outliers (`r sum(analysis_data$yield_outlier & analysis_data$croptype == "White Corn")` white corn, `r sum(analysis_data$yield_outlier & analysis_data$croptype == "Yellow Corn")` yellow corn); `r sum(iqr_table$n_above[iqr_table$variable == "prod_annual"])` production values and `r sum(iqr_table$n_above[iqr_table$variable == "area_annual"])` area values are above their upper limits. The script keeps every row and marks yield outliers in the column yield_outlier.]**
+:::
+
+## Validation data (D4)
+
+```{r clean-validation, results = "hide"}
+```
+
+The validation table has `r nrow(validation_data)` province, croptype and year rows from `r min(validation_data$year)` to `r max(validation_data$year)`, cleaned with the same steps as D1.
+
+## Time series (D3)
+
+```{r clean-price, results = "hide"}
+```
+
+The price series has `r nrow(price_monthly)` monthly values, from `r format(min(price_monthly$date), "%B %Y")` to `r format(max(price_monthly$date), "%B %Y")`, with `r sum(is.na(price_monthly$price_php_kg))` missing values.
+
+## Cleaning log
+
+```{r clean-log, results = "hide"}
+```
+
+```{r data-cleaning-log}
+kable(cleaning_log, format.args = list(big.mark = ","),
+      caption = "Cleaning log: every step that changed the number of D1 rows")
+```
+
+## Save the cleaned data
+
+```{r clean-save}
+```
+
+The final analysis table, `data/processed/analysis_data.csv`, has `r nrow(analysis_data)` rows and `r ncol(analysis_data)` columns.
+
+# Part B. Exploratory Data Analysis
+
+## Descriptive statistics
+
+```{r eda-descriptive}
+# The numeric measurements in analysis_data. year is left out: it is a time
+# index, not a measurement.
+numeric_vars <- c("prod_s1", "prod_s2", "prod_annual", "area_s1", "area_s2",
+                  "area_annual", "yield_t_ha", "rain_mm", "temp_c", "rh_pct",
+                  "fert_area_applied", "fert_all_grades", "fert_urea")
+
+# Long format: one row per observation and variable.
+desc_long <- analysis_data |>
+  select(croptype, all_of(numeric_vars)) |>
+  pivot_longer(-croptype, names_to = "variable", values_to = "value") |>
+  mutate(variable = factor(variable, levels = numeric_vars))
+
+# All rows together. n counts the values that are not missing.
+desc_overall <- desc_long |>
+  group_by(variable) |>
+  summarise(n = sum(!is.na(value)),
+            mean = mean(value, na.rm = TRUE),
+            median = median(value, na.rm = TRUE),
+            sd = sd(value, na.rm = TRUE),
+            min = min(value, na.rm = TRUE),
+            max = max(value, na.rm = TRUE))
+
+# The same statistics for each croptype.
+desc_by_croptype <- desc_long |>
+  group_by(croptype, variable) |>
+  summarise(n = sum(!is.na(value)),
+            mean = mean(value, na.rm = TRUE),
+            median = median(value, na.rm = TRUE),
+            sd = sd(value, na.rm = TRUE),
+            min = min(value, na.rm = TRUE),
+            max = max(value, na.rm = TRUE),
+            .groups = "drop")
+
+kable(desc_overall, digits = 2, format.args = list(big.mark = ","),
+      caption = "Descriptive statistics of the numeric variables, all rows (2015-2024)")
+kable(desc_by_croptype, digits = 2, format.args = list(big.mark = ","),
+      caption = "Descriptive statistics of the numeric variables by croptype (2015-2024)")
+```
+
+## Charts
+
+```{r eda-colors}
+# The same two colors for the croptypes in every chart.
+croptype_colors <- c("White Corn" = "grey60", "Yellow Corn" = "goldenrod")
+
+# Every chart is also saved as a PNG file in figures/. dir.create() makes the
+# folder if it does not exist yet.
+dir.create(here("figures"), showWarnings = FALSE)
+```
+
+```{r eda-histogram, fig.cap = "Figure B1. Histogram of corn yield (t/ha) per province and year, for white and yellow corn, 2015-2024. Source: PSA OpenSTAT (D1)."}
+p_histogram <- ggplot(analysis_data, aes(x = yield_t_ha, fill = croptype)) +
+  geom_histogram(binwidth = 0.25, color = "white") +
+  facet_wrap(~ croptype, ncol = 1) +
+  scale_fill_manual(values = croptype_colors) +
+  labs(title = "Distribution of corn yield by croptype, 2015-2024",
+       x = "Yield (t/ha)", y = "Number of province-years", fill = "Croptype",
+       caption = "Source: PSA OpenSTAT, corn production and area harvested by province (D1)")
+p_histogram
+ggsave(here("figures", "b1_yield_histogram.png"), p_histogram,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-boxplot, fig.cap = "Figure B2. Boxplots of corn yield (t/ha) by island group and croptype, 2015-2024. Source: PSA OpenSTAT (D1)."}
+p_boxplot <- ggplot(analysis_data,
+                    aes(x = island_group, y = yield_t_ha, fill = croptype)) +
+  geom_boxplot() +
+  scale_fill_manual(values = croptype_colors) +
+  labs(title = "Corn yield by island group and croptype, 2015-2024",
+       x = "Island group", y = "Yield (t/ha)", fill = "Croptype",
+       caption = "Source: PSA OpenSTAT, corn production and area harvested by province (D1)")
+p_boxplot
+ggsave(here("figures", "b2_yield_boxplot_island_group.png"), p_boxplot,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-scatter, fig.cap = "Figure B3. Annual rainfall (mm) at the province capital against corn yield (t/ha), with a straight-line fit and its 95% confidence band for each croptype, 2015-2024. Sources: PSA OpenSTAT (D1), NASA POWER (D2)."}
+p_scatter <- ggplot(analysis_data,
+                    aes(x = rain_mm, y = yield_t_ha, color = croptype)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = TRUE) +
+  scale_color_manual(values = croptype_colors) +
+  labs(title = "Annual rainfall and corn yield, 2015-2024",
+       x = "Annual rainfall at the province capital (mm)", y = "Yield (t/ha)",
+       color = "Croptype",
+       caption = "Sources: PSA OpenSTAT, yield (D1); NASA POWER, rainfall (D2)")
+p_scatter
+ggsave(here("figures", "b3_rainfall_yield_scatter.png"), p_scatter,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-bar, fig.cap = "Figure B4. Total corn production (thousand t) in 2015-2024 of the 15 provinces that produced the most, split by croptype. Source: PSA OpenSTAT (D1)."}
+# Total production of each province and croptype over 2015-2024.
+province_production <- analysis_data |>
+  group_by(province, croptype) |>
+  summarise(total_prod = sum(prod_annual), .groups = "drop")
+
+# The 15 provinces with the largest total (white + yellow corn).
+top_provinces <- province_production |>
+  group_by(province) |>
+  summarise(total_prod = sum(total_prod)) |>
+  slice_max(total_prod, n = 15)
+
+# reorder() sorts the provinces by their total, so the bars are in order.
+p_bar <- province_production |>
+  filter(province %in% top_provinces$province) |>
+  ggplot(aes(x = reorder(province, total_prod, sum), y = total_prod / 1000,
+             fill = croptype)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma) +
+  scale_fill_manual(values = croptype_colors) +
+  labs(title = "Top 15 corn-producing provinces, total production 2015-2024",
+       x = "Province", y = "Total production (thousand t)", fill = "Croptype",
+       caption = "Source: PSA OpenSTAT, corn production by province (D1)")
+p_bar
+ggsave(here("figures", "b4_top_provinces_bar.png"), p_bar,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-line-national, fig.cap = "Figure B5. National corn yield (t/ha) by croptype, 2010-2024. Source: PSA OpenSTAT, PHILIPPINES rows of the production and area harvested tables (D4 for 2010-2014, D1 for 2015-2024)."}
+p_national <- ggplot(national_corn,
+                     aes(x = year, y = yield_t_ha, color = croptype)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  scale_color_manual(values = croptype_colors) +
+  scale_x_continuous(breaks = 2010:2024) +
+  labs(title = "National corn yield by croptype, 2010-2024",
+       x = "Year", y = "Yield (t/ha)", color = "Croptype",
+       caption = "Source: PSA OpenSTAT, national production and area harvested (D4: 2010-2014; D1: 2015-2024)")
+p_national
+ggsave(here("figures", "b5_national_yield_line.png"), p_national,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-line-price, fig.cap = "Figure B6. Monthly national farmgate price of yellow corngrain (PHP/kg), January 2010 to December 2025. Source: PSA OpenSTAT (D3)."}
+p_price <- ggplot(price_monthly, aes(x = date, y = price_php_kg)) +
+  geom_line(color = "darkgoldenrod") +
+  scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
+  labs(title = "Monthly farmgate price of yellow corn, Philippines, 2010-2025",
+       x = "Month", y = "Farmgate price (PHP/kg)",
+       caption = "Source: PSA OpenSTAT, Farm Price Survey, table 2M4AFN01 (D3)")
+p_price
+ggsave(here("figures", "b6_price_line.png"), p_price,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r eda-heatmap, fig.cap = "Figure B7. Pearson correlation between the numeric variables, 2015-2024 (rows with a missing fertilizer value left out). Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2).", fig.height = 6}
+# Correlation matrix. use = "complete.obs" leaves out the rows with a
+# missing value (the fertilizer NAs).
+cor_matrix <- analysis_data |>
+  select(yield_t_ha, prod_annual, area_annual, rain_mm, temp_c, rh_pct,
+         fert_all_grades, fert_urea) |>
+  cor(use = "complete.obs")
+
+# From a matrix to a long table: one row per pair of variables.
+cor_long <- as.data.frame(cor_matrix) |>
+  rownames_to_column("variable_1") |>
+  pivot_longer(-variable_1, names_to = "variable_2", values_to = "r")
+
+p_heatmap <- ggplot(cor_long, aes(x = variable_1, y = variable_2, fill = r)) +
+  geom_tile() +
+  geom_text(aes(label = round(r, 2)), size = 3) +
+  scale_fill_gradient2(low = "firebrick", mid = "white", high = "steelblue",
+                       limits = c(-1, 1)) +
+  labs(title = "Correlation between the numeric variables, 2015-2024",
+       x = "Variable", y = "Variable", fill = "Pearson r",
+       caption = "Sources: PSA OpenSTAT (D1, D5); NASA POWER (D2)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+p_heatmap
+ggsave(here("figures", "b7_correlation_heatmap.png"), p_heatmap,
+       width = 8, height = 6, dpi = 150)
+```
+
+```{r eda-base-pairs, fig.cap = "Figure B8. Scatter plot matrix (base R pairs()) of yield, annual rainfall, temperature, humidity and fertilizer use, 2015-2024; grey points are white corn and gold points yellow corn. Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2).", fig.width = 8, fig.height = 8}
+pairs_data <- analysis_data |>
+  select(yield_t_ha, rain_mm, temp_c, rh_pct, fert_all_grades)
+pairs_labels <- c("Yield (t/ha)", "Rainfall (mm/year)", "Temperature (°C)",
+                  "Humidity (%)", "Fertilizer, all grades\n(unit not stated)")
+pairs_colors <- if_else(analysis_data$croptype == "White Corn",
+                        "grey60", "goldenrod")
+pairs_title <- "Yield, weather and fertilizer use, 2015-2024"
+
+pairs(pairs_data, labels = pairs_labels, col = pairs_colors, pch = 20,
+      main = pairs_title)
+
+# The same plot, saved as a PNG file in figures/.
+png(here("figures", "b8_pairs_base_r.png"), width = 1600, height = 1600,
+    res = 200)
+pairs(pairs_data, labels = pairs_labels, col = pairs_colors, pch = 20,
+      main = pairs_title)
+invisible(dev.off())
+```
+
+## Insights
+
+```{r eda-key-numbers}
+# The numbers quoted in the insights below. All are computed here, none is
+# typed by hand.
+med_white <- desc_by_croptype |>
+  filter(croptype == "White Corn", variable == "yield_t_ha") |>
+  pull(median)
+med_yellow <- desc_by_croptype |>
+  filter(croptype == "Yellow Corn", variable == "yield_t_ha") |>
+  pull(median)
+
+# Correlation between rainfall and yield within each croptype.
+rain_yield_r <- analysis_data |>
+  group_by(croptype) |>
+  summarise(r = cor(rain_mm, yield_t_ha))
+r_white <- rain_yield_r |> filter(croptype == "White Corn") |> pull(r)
+r_yellow <- rain_yield_r |> filter(croptype == "Yellow Corn") |> pull(r)
+
+# National yield in the first and the last year.
+national_first_last <- national_corn |>
+  filter(year %in% c(2010, 2024)) |>
+  select(croptype, year, yield_t_ha) |>
+  pivot_wider(names_from = year, values_from = yield_t_ha,
+              names_prefix = "yield_")
+
+# Farmgate price: first month, last month and highest month.
+price_first <- price_monthly |> slice_min(date) |> pull(price_php_kg)
+price_last <- price_monthly |> slice_max(date) |> pull(price_php_kg)
+price_peak <- price_monthly |> slice_max(price_php_kg, n = 1, with_ties = FALSE)
+
+# Median yield by island group and croptype.
+island_medians <- analysis_data |>
+  group_by(island_group, croptype) |>
+  summarise(median_yield_t_ha = median(yield_t_ha), n = n(), .groups = "drop")
+
+kable(national_first_last, digits = 2,
+      caption = "National yield (t/ha) in 2010 and 2024")
+kable(island_medians, digits = 2,
+      caption = "Median yield (t/ha) by island group and croptype, 2015-2024")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: 3 to 5 insights in plain language, each citing a number from the charts and tables above. Key numbers: median yield `r round(med_white, 2)` t/ha for white corn and `r round(med_yellow, 2)` t/ha for yellow corn; Pearson r between annual rainfall and yield `r round(r_white, 2)` (white corn) and `r round(r_yellow, 2)` (yellow corn); the largest producer in 2015-2024 was `r top_provinces$province[1]` with `r scales::comma(top_provinces$total_prod[1])` t; national yield in 2010 and 2024 is in the first table above and the medians by island group in the second; the farmgate price was `r round(price_first, 2)` PHP/kg in January 2010 and `r round(price_last, 2)` PHP/kg in December 2025, and highest at `r round(price_peak$price_php_kg, 2)` PHP/kg in `r format(price_peak$date, "%B %Y")`.]**
+:::
+
+# Part C. Hypothesis Testing
+
+To be completed in Phase 3.
+
+# Part D. Linear Regression
+
+To be completed in Phase 3.
+
+# Part E. Model Diagnostics and Ethics
+
+To be completed in Phase 3.
+
+# Part F. Logistic Regression
+
+To be completed in Phase 3.
+
+# Part G. ANCOVA
+
+To be completed in Phase 3.
+
+# Part H. Time-Series Forecasting
+
+To be completed in Phase 3.
+
+# Part I. Recommendations and Limitations
+
+To be completed in Phase 3.
+
+# References
+
+## Datasets
+
+Philippine Statistics Authority. (2026). *Palay and corn: Volume of production in metric tons by ecosystem/croptype, quarter, semester, region and province, 1987-2026* [Data set]. PSA OpenSTAT. Retrieved December 11, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2E__CS/0012E4EVCP0.px/
+
+Philippine Statistics Authority. (2026). *Palay and corn: Area harvested in hectares by ecosystem/croptype, quarter, semester, region and province, 1987-2026* [Data set]. PSA OpenSTAT. Retrieved December 11, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2E__CS/0022E4EAHC0.px/
+
+Philippine Statistics Authority. (2026). *Cereals: Farmgate prices by geolocation, commodity, year and period* [Data set]. PSA OpenSTAT. Retrieved December 11, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2M__NFG/0032M4AFN01.px/
+
+Philippine Statistics Authority. (2026). *Corn: Estimated inorganic fertilizer use by region, grade and year, 2003-2025* [Data set]. PSA OpenSTAT. Retrieved December 11, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2E__CS/0052E4ECFU0.px/
+
+NASA Langley Research Center. (2026). *Prediction Of Worldwide Energy Resources (POWER) project: Monthly point data, community AG* [Data set]. Retrieved `r format(as.Date(data_inventory$date_accessed[data_inventory$id == "D2a"]), "%B %d, %Y")`, from https://power.larc.nasa.gov/ (through the R package nasapower). These data were obtained from the NASA Langley Research Center (LaRC) POWER Project, funded through the NASA Earth Science/Applied Science Program.
+
+OCHA Field Information Services Section. (2021). *Philippines administrative level 2 capital cities* [Data set]. Humanitarian Data Exchange. Retrieved December 11, 2026, from https://data.humdata.org/dataset/04a2f6c1-ffba-49d3-91e8-9bf80068ac05
+
+PSA data are used under the Creative Commons Attribution 4.0 International license (https://openstat.psa.gov.ph/Terms); the province capitals are from OpenStreetMap and used under CC BY-IGO. We reshaped, cleaned and joined the data.
+
+## R packages
+
+```{r references-packages, results = "asis"}
+# citation() gives each package's reference; format() turns it into text.
+packages_cited <- c("base", "tidyverse", "janitor", "knitr", "rmarkdown", "here")
+for (package in packages_cited) {
+  cat("- ", format(citation(package), style = "text")[1], "\n", sep = "")
+}
+```
+
+- Pebesma, E. (2018). Simple features for R: Standardized support for spatial vector data. *The R Journal, 10*(1), 439-446. https://doi.org/10.32614/RJ-2018-009 (package sf, used in `scripts/00_download_nasa_power.R`)
+- Sparks, A. H. (2018). nasapower: A NASA POWER global meteorology, surface solar energy and climatology data client for R. *Journal of Open Source Software, 3*(30), 1035. https://doi.org/10.21105/joss.01035 (package nasapower, used in `scripts/00_download_nasa_power.R`)
+
+# Appendix
+
+## AI use statement
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the AI use statement: which AI tool you used and for what (for example code, cleaning steps, charts, tables, explaining errors), what it did not do (it did not generate data or write your interpretations), and how you checked its work. Base it on AI_USE_LOG.md.]**
+:::
+
+## Session information
+
+```{r session-info}
+sessionInfo()
+```

@@ -1,0 +1,75 @@
+dataset,variable,type,unit,description,source
+D1a,ecosystem_croptype,character,none,"Croptype: ""White Corn"" or ""Yellow Corn"" (original header ""Ecosystem/Croptype"")","PSA OpenSTAT, table 2E4EVCP0 (d1_corn_production_2015_2024.csv)"
+D1a,geolocation,character,none,"Place name. Leading dots give the level: ""PHILIPPINES"" is the country, ""..REGION ..."" a region, ""....Name"" a province or highly urbanized city","PSA OpenSTAT, table 2E4EVCP0 (d1_corn_production_2015_2024.csv)"
+D1a,x2015_semester_1 ... x2024_semester_1,numeric,metric tons (t),Corn volume of production in semester 1 (January to June) of each year 2015 to 2024; '..' in the file (not reported) is read as NA,"PSA OpenSTAT, table 2E4EVCP0 (d1_corn_production_2015_2024.csv)"
+D1a,x2015_semester_2 ... x2024_semester_2,numeric,metric tons (t),Corn volume of production in semester 2 (July to December) of each year,"PSA OpenSTAT, table 2E4EVCP0 (d1_corn_production_2015_2024.csv)"
+D1a,x2015_annual ... x2024_annual,numeric,metric tons (t),Corn volume of production for the whole year (semester 1 + semester 2),"PSA OpenSTAT, table 2E4EVCP0 (d1_corn_production_2015_2024.csv)"
+D1b,ecosystem_croptype,character,none,"Croptype: ""White Corn"" or ""Yellow Corn"" (original header ""Ecosystem/Croptype"")","PSA OpenSTAT, table 2E4EAHC0 (d1_corn_area_harvested_2015_2024.csv)"
+D1b,geolocation,character,none,"Place name. Leading dots give the level: ""PHILIPPINES"" is the country, ""..REGION ..."" a region, ""....Name"" a province or highly urbanized city","PSA OpenSTAT, table 2E4EAHC0 (d1_corn_area_harvested_2015_2024.csv)"
+D1b,x2015_semester_1 ... x2024_semester_1,numeric,hectares (ha),Corn area harvested in semester 1 (January to June) of each year 2015 to 2024; '..' in the file (not reported) is read as NA,"PSA OpenSTAT, table 2E4EAHC0 (d1_corn_area_harvested_2015_2024.csv)"
+D1b,x2015_semester_2 ... x2024_semester_2,numeric,hectares (ha),Corn area harvested in semester 2 (July to December) of each year,"PSA OpenSTAT, table 2E4EAHC0 (d1_corn_area_harvested_2015_2024.csv)"
+D1b,x2015_annual ... x2024_annual,numeric,hectares (ha),Corn area harvested for the whole year (semester 1 + semester 2),"PSA OpenSTAT, table 2E4EAHC0 (d1_corn_area_harvested_2015_2024.csv)"
+D2a,parameter,character,none,"NASA POWER variable: PRECTOTCORR (rainfall, bias-corrected), T2M (air temperature at 2 m) or RH2M (relative humidity at 2 m)","NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,year,numeric,year,"Year, 2010 to 2024","NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,lat,numeric,decimal degrees (WGS 84),Latitude of the province capital,"NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,lon,numeric,decimal degrees (WGS 84),Longitude of the province capital,"NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,jan ... dec,numeric,PRECTOTCORR: mm/day; T2M: degrees C; RH2M: %,"Monthly value of the variable (for PRECTOTCORR, the month's average daily rainfall)","NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,ann,numeric,same as the months,Annual value reported by NASA POWER; not used (we compute annual values from the months),"NASA POWER monthly point API (community AG), downloaded with the R package nasapower by scripts/00_download_nasa_power.R (d2_nasa_power_monthly_2010_2024.csv)"
+D2a,pro_code,character,none,"Province code (PSGC) of the point, copied from D2b","D2b, added by scripts/00_download_nasa_power.R"
+D2a,pro_name,character,none,"Province name of the point, copied from D2b","D2b, added by scripts/00_download_nasa_power.R"
+D2a,mun_name,character,none,"Capital city or town of the province, copied from D2b","D2b, added by scripts/00_download_nasa_power.R"
+D2b,OBJECTID,numeric,none,Row identifier in the OCHA file,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Reg_Code,character,none,Region code (PSGC),"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Reg_Name,character,none,Region name,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Pro_Code,character,none,Province code (PSGC),"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Pro_Name,character,none,Province name,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Mun_Code,character,none,Code (PSGC) of the capital city or municipality,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,Mun_Name,character,none,Name of the capital city or municipality,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D2b,geometry,point,decimal degrees (WGS 84),Location of the capital; its longitude and latitude are sent to NASA POWER,"OCHA HDX, Philippines administrative level 2 capital cities (d2_province_capitals_ocha.zip, shapefile phl_admp_adm2_capitals)"
+D3,geolocation,character,none,"""PHILIPPINES"" (national average)","PSA OpenSTAT, table 2M4AFN01, Farm Price Survey (d3_yellow_corn_farmgate_price_monthly_2010_2025.csv)"
+D3,commodity,character,none,"""Corngrain [Maize] Yellow, matured""","PSA OpenSTAT, table 2M4AFN01, Farm Price Survey (d3_yellow_corn_farmgate_price_monthly_2010_2025.csv)"
+D3,x2010_january ... x2025_december,numeric,Philippine pesos per kilogram (PHP/kg),"Farmgate price (price received by farmers at the first point of sale) in each month, January 2010 to December 2025 (192 months). The file does not state the unit; PSA's corn situation reports give this price in pesos per kilogram","PSA OpenSTAT, table 2M4AFN01, Farm Price Survey (d3_yellow_corn_farmgate_price_monthly_2010_2025.csv)"
+D4a,ecosystem_croptype,character,none,"Croptype: ""White Corn"" or ""Yellow Corn"" (original header ""Ecosystem/Croptype"")","PSA OpenSTAT, table 2E4EVCP0 (d4_corn_production_2010_2014.csv)"
+D4a,geolocation,character,none,"Place name. Leading dots give the level: ""PHILIPPINES"" is the country, ""..REGION ..."" a region, ""....Name"" a province or highly urbanized city","PSA OpenSTAT, table 2E4EVCP0 (d4_corn_production_2010_2014.csv)"
+D4a,x2010_semester_1 ... x2014_semester_1,numeric,metric tons (t),Corn volume of production in semester 1 (January to June) of each year 2010 to 2014; '..' in the file (not reported) is read as NA,"PSA OpenSTAT, table 2E4EVCP0 (d4_corn_production_2010_2014.csv)"
+D4a,x2010_semester_2 ... x2014_semester_2,numeric,metric tons (t),Corn volume of production in semester 2 (July to December) of each year,"PSA OpenSTAT, table 2E4EVCP0 (d4_corn_production_2010_2014.csv)"
+D4a,x2010_annual ... x2014_annual,numeric,metric tons (t),Corn volume of production for the whole year (semester 1 + semester 2),"PSA OpenSTAT, table 2E4EVCP0 (d4_corn_production_2010_2014.csv)"
+D4b,ecosystem_croptype,character,none,"Croptype: ""White Corn"" or ""Yellow Corn"" (original header ""Ecosystem/Croptype"")","PSA OpenSTAT, table 2E4EAHC0 (d4_corn_area_harvested_2010_2014.csv)"
+D4b,geolocation,character,none,"Place name. Leading dots give the level: ""PHILIPPINES"" is the country, ""..REGION ..."" a region, ""....Name"" a province or highly urbanized city","PSA OpenSTAT, table 2E4EAHC0 (d4_corn_area_harvested_2010_2014.csv)"
+D4b,x2010_semester_1 ... x2014_semester_1,numeric,hectares (ha),Corn area harvested in semester 1 (January to June) of each year 2010 to 2014; '..' in the file (not reported) is read as NA,"PSA OpenSTAT, table 2E4EAHC0 (d4_corn_area_harvested_2010_2014.csv)"
+D4b,x2010_semester_2 ... x2014_semester_2,numeric,hectares (ha),Corn area harvested in semester 2 (July to December) of each year,"PSA OpenSTAT, table 2E4EAHC0 (d4_corn_area_harvested_2010_2014.csv)"
+D4b,x2010_annual ... x2014_annual,numeric,hectares (ha),Corn area harvested for the whole year (semester 1 + semester 2),"PSA OpenSTAT, table 2E4EAHC0 (d4_corn_area_harvested_2010_2014.csv)"
+D5,philippines,character,none,"Region name (the column header in the PSA file is ""Philippines""); 17 regions","PSA OpenSTAT, table 2E4ECFU0, Palay and Corn Production Survey (d5_corn_fertilizer_use_by_region_2010_2024.csv)"
+D5,fertilizer,character,none,"Item: Area Applied, All Grades, Urea, Ammosul, Ammophos, Complete, Others","PSA OpenSTAT, table 2E4ECFU0, Palay and Corn Production Survey (d5_corn_fertilizer_use_by_region_2010_2024.csv)"
+D5,x2010 ... x2024,numeric,not stated in the PSA file or its metadata,"Estimated inorganic fertilizer use for the item, region and year; '..' (not reported) is read as NA","PSA OpenSTAT, table 2E4ECFU0, Palay and Corn Production Survey (d5_corn_fertilizer_use_by_region_2010_2024.csv)"
+analysis_data (data/processed/analysis_data.csv),province,character,none,"Province or city name as spelled by PSA, without the leading dots and footnote marks; Maguindanao del Norte and del Sur added together as Maguindanao","D1a and D1b, cleaned by scripts/01_cleaning.R"
+analysis_data (data/processed/analysis_data.csv),region_key,factor (17 levels),none,"Short standard region name (CAR, Region I to Region XIII, MIMAROPA, NIR, BARMM), as PSA groups the province in that year","D1a and D1b, cleaned by scripts/01_cleaning.R"
+analysis_data (data/processed/analysis_data.csv),island_group,"factor (Luzon, Visayas, Mindanao)",none,Island group of the region,Derived from region_key
+analysis_data (data/processed/analysis_data.csv),croptype,"factor (White Corn, Yellow Corn)",none,Croptype,"D1a and D1b, cleaned by scripts/01_cleaning.R"
+analysis_data (data/processed/analysis_data.csv),year,integer,year,"Year, 2015 to 2024","D1a and D1b, cleaned by scripts/01_cleaning.R"
+analysis_data (data/processed/analysis_data.csv),prod_s1,numeric,metric tons (t),Production in semester 1 (January to June),D1a
+analysis_data (data/processed/analysis_data.csv),prod_s2,numeric,metric tons (t),Production in semester 2 (July to December),D1a
+analysis_data (data/processed/analysis_data.csv),prod_annual,numeric,metric tons (t),Annual production,D1a
+analysis_data (data/processed/analysis_data.csv),area_s1,numeric,hectares (ha),Area harvested in semester 1,D1b
+analysis_data (data/processed/analysis_data.csv),area_s2,numeric,hectares (ha),Area harvested in semester 2,D1b
+analysis_data (data/processed/analysis_data.csv),area_annual,numeric,hectares (ha),Annual area harvested,D1b
+analysis_data (data/processed/analysis_data.csv),yield_t_ha,numeric,metric tons per hectare (t/ha),Yield = prod_annual / area_annual,Derived from D1a and D1b
+analysis_data (data/processed/analysis_data.csv),rain_mm,numeric,mm per year,Annual rainfall at the province capital: sum over the 12 months of PRECTOTCORR (mm/day) x days in the month,D2a
+analysis_data (data/processed/analysis_data.csv),temp_c,numeric,degrees C,Average of the 12 monthly T2M values (air temperature at 2 m),D2a
+analysis_data (data/processed/analysis_data.csv),rh_pct,numeric,%,Average of the 12 monthly RH2M values (relative humidity at 2 m),D2a
+analysis_data (data/processed/analysis_data.csv),fert_area_applied,numeric,not stated in the PSA file or its metadata,"D5 item ""Area Applied"" for the province's region and year",D5
+analysis_data (data/processed/analysis_data.csv),fert_all_grades,numeric,not stated in the PSA file or its metadata,"D5 item ""All Grades"" (all inorganic fertilizer grades) for the province's region and year",D5
+analysis_data (data/processed/analysis_data.csv),fert_urea,numeric,not stated in the PSA file or its metadata,"D5 item ""Urea"" for the province's region and year",D5
+analysis_data (data/processed/analysis_data.csv),yield_outlier,logical,none,TRUE when yield_t_ha is below Q1 - 1.5 x IQR or above Q3 + 1.5 x IQR of its croptype,Derived (IQR rule)
+validation_data (data/processed/validation_data.csv),"same columns as analysis_data, without yield_outlier",as in analysis_data,as in analysis_data,"The same cleaning applied to D4 (2010 to 2014), joined with D2a and D5; used to check the Part D model on years it has not seen","D4a, D4b, D2a, D5"
+national_corn (data/processed/national_corn.csv),croptype,"factor (White Corn, Yellow Corn)",none,Croptype,D1 and D4 (PHILIPPINES rows)
+national_corn (data/processed/national_corn.csv),year,integer,year,"Year, 2010 to 2024",D1 and D4
+national_corn (data/processed/national_corn.csv),prod_annual,numeric,metric tons (t),National annual production,D1a and D4a
+national_corn (data/processed/national_corn.csv),area_annual,numeric,hectares (ha),National annual area harvested,D1b and D4b
+national_corn (data/processed/national_corn.csv),yield_t_ha,numeric,metric tons per hectare (t/ha),National yield = prod_annual / area_annual,Derived
+price_monthly (data/processed/price_monthly.csv),date,Date,first day of the month,"Month of the price, January 2010 to December 2025",D3
+price_monthly (data/processed/price_monthly.csv),commodity,character,none,"""Corngrain [Maize] Yellow, matured""",D3
+price_monthly (data/processed/price_monthly.csv),price_php_kg,numeric,Philippine pesos per kilogram (PHP/kg),National farmgate price of yellow corngrain in that month,D3
+weather_province_year (data/processed/weather_province_year.csv),"province_key, year, rain_mm, temp_c, rh_pct","character, integer, numeric",as in analysis_data,"Annual weather per province (the D2a side of the join), with the province name in upper case as the join key",D2a
+fertilizer_region_year (data/processed/fertilizer_region_year.csv),"region_key, year, fert_area_applied, fert_all_grades, fert_urea, ammosul, ammophos, complete, others","character, numeric",not stated in the PSA file or its metadata,"D5 in long-then-wide form: one row per region and year, one column per item",D5
+cleaning_log (data/processed/cleaning_log.csv),"step, rows_before, rows_after, reason","character, integer, integer, character",rows,"Each cleaning step that changed the number of rows of D1, with the rows before and after it and the reason",scripts/01_cleaning.R

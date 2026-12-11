@@ -1,0 +1,157 @@
+---
+title: "Philippine Corn Dashboard (Group M2STZ)"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+---
+
+```{r setup, include = FALSE}
+library(flexdashboard)  # the dashboard layout and valueBox()
+library(tidyverse)      # read_csv(), dplyr and ggplot2
+library(plotly)         # ggplotly() makes a ggplot2 chart interactive
+library(DT)             # datatable() makes a searchable table
+library(here)           # here() builds file paths from the project folder
+
+# The dashboard only reads the cleaned tables that scripts/01_cleaning.R
+# saved in data/processed/ (knit report.Rmd first). Nothing is refitted here.
+analysis_data <- read_csv(here("data", "processed", "analysis_data.csv"),
+                          show_col_types = FALSE)
+national_corn <- read_csv(here("data", "processed", "national_corn.csv"),
+                          show_col_types = FALSE)
+price_monthly <- read_csv(here("data", "processed", "price_monthly.csv"),
+                          show_col_types = FALSE)
+
+# The same two colors for the croptypes as in the report.
+croptype_colors <- c("White Corn" = "grey60", "Yellow Corn" = "goldenrod")
+```
+
+```{css, echo = FALSE}
+/* Yellow boxes mark the places where the group writes its own text. */
+.group-to-write {
+  background-color: #fff3cd;
+  border-left: 5px solid #d39e00;
+  padding: 10px 14px;
+}
+```
+
+Overview
+=====================================
+
+Row
+-------------------------------------
+
+### Province-years in the analysis (2015-2024)
+
+```{r kpi-rows}
+valueBox(scales::comma(nrow(analysis_data)), icon = "fa-table")
+```
+
+### National yield of yellow corn in 2024 (t/ha)
+
+```{r kpi-yield-yellow}
+yield_yellow_2024 <- national_corn |>
+  filter(croptype == "Yellow Corn", year == 2024) |>
+  pull(yield_t_ha)
+valueBox(round(yield_yellow_2024, 2), icon = "fa-seedling")
+```
+
+### National yield of white corn in 2024 (t/ha)
+
+```{r kpi-yield-white}
+yield_white_2024 <- national_corn |>
+  filter(croptype == "White Corn", year == 2024) |>
+  pull(yield_t_ha)
+valueBox(round(yield_white_2024, 2), icon = "fa-seedling")
+```
+
+### Farmgate price of yellow corn in the latest month (PHP/kg)
+
+```{r kpi-price}
+latest_price <- price_monthly |>
+  slice_max(date) |>
+  pull(price_php_kg)
+valueBox(round(latest_price, 2), icon = "fa-tag")
+```
+
+Row
+-------------------------------------
+
+### The problem
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the problem in one sentence, in plain language for the decision-maker.]**
+:::
+
+### Data sources
+
+- **D1:** PSA OpenSTAT, corn production and area harvested by province, 2015-2024
+- **D2:** NASA POWER, monthly rainfall, temperature and humidity at each province capital (capitals from OCHA HDX), 2010-2024
+- **D3:** PSA OpenSTAT, monthly farmgate price of yellow corn, 2010-2025
+- **D4:** PSA OpenSTAT, the same production and area tables for 2010-2014
+- **D5:** PSA OpenSTAT, corn fertilizer use by region, 2010-2024
+
+Explore
+=====================================
+
+Row
+-------------------------------------
+
+### Annual rainfall and corn yield by province, 2015-2024
+
+```{r explore-scatter}
+# text = ... adds the province and year to the box that appears when the
+# mouse is over a point.
+p_scatter <- ggplot(analysis_data,
+                    aes(x = rain_mm, y = yield_t_ha, color = croptype,
+                        text = paste(province, year))) +
+  geom_point(alpha = 0.5) +
+  scale_color_manual(values = croptype_colors) +
+  labs(x = "Annual rainfall at the province capital (mm)",
+       y = "Yield (t/ha)", color = "Croptype")
+ggplotly(p_scatter, tooltip = c("text", "x", "y"))
+```
+
+### Monthly farmgate price of yellow corn (PHP/kg)
+
+```{r explore-price}
+p_price <- ggplot(price_monthly, aes(x = date, y = price_php_kg)) +
+  geom_line(color = "darkgoldenrod") +
+  labs(x = "Month", y = "Farmgate price (PHP/kg)")
+ggplotly(p_price)
+```
+
+Row
+-------------------------------------
+
+### Search the data: one row per province, croptype and year
+
+```{r explore-table}
+analysis_data |>
+  select(province, region_key, croptype, year, prod_annual, area_annual,
+         yield_t_ha, rain_mm, temp_c, rh_pct, fert_all_grades) |>
+  datatable(filter = "top", rownames = FALSE,
+            options = list(pageLength = 10, scrollY = "300px")) |>
+  formatRound(c("prod_annual", "area_annual", "yield_t_ha", "rain_mm",
+                "temp_c", "rh_pct", "fert_all_grades"), digits = 2)
+```
+
+### What this page shows
+
+::: {.group-to-write}
+**[GROUP TO WRITE: two or three sentences in plain language on what the decision-maker should notice in these charts and how to use the table.]**
+:::
+
+Models
+=====================================
+
+### Models
+
+To be completed in Phase 3: the key regression and logistic results in plain words, the confusion matrix and the most important predictors.
+
+Forecast
+=====================================
+
+### Forecast
+
+To be completed in Phase 3: the 12-month forecast of the yellow corn farmgate price with its 80% and 95% intervals, and the forecast table.
