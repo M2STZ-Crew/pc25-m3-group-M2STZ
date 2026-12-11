@@ -1,4 +1,4 @@
-# [GROUP TO WRITE: project title]
+# WALA PA TO HAHAHAH
 
 **PC25 Milestone 3 Final Project: Industry Analytics & Predictive Dashboard**
 Sector: Agriculture (corn production in the Philippines)
