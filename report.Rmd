@@ -26,16 +26,49 @@ library(emmeans)     # adjusted means for ANCOVA
 library(caret)       # confusionMatrix()
 library(pROC)        # ROC curve and AUC
 library(forecast)    # ets(), auto.arima(), accuracy()
+library(sandwich)    # vcovHC(): robust standard errors in Part E
 set.seed(2027)
 alpha <- 0.05        # significance level for every test in Parts C to G
+options(knitr.kable.NA = "")   # kable() shows missing values as empty cells
+
+# The numbers in the text come from inline R, for example
+# `r sprintf("%.2f", med_white)`. sprintf("%.2f", x) writes x with exactly
+# 2 decimals, so 2.80 stays 2.80 (round() would print 2.8).
+
+# Three small helpers for the tables and the text of Parts C to I.
+# p_value_text() writes a p-value for a table: below 0.001 it shows "< 0.001",
+# otherwise the value with 3 decimals ("%.3f" means 3 decimals).
+p_value_text <- function(p) {
+  if_else(p < 0.001, "< 0.001", sprintf("%.3f", p))
+}
+# p_value_sentence() writes it for a sentence: "p < 0.001" or "p = 0.096".
+p_value_sentence <- function(p) {
+  if_else(p < 0.001, "p < 0.001", paste("p =", sprintf("%.3f", p)))
+}
+# signed() writes a coefficient with its sign, for the equations:
+# 0.5 becomes "+ 0.500" and -0.5 becomes "- 0.500".
+signed <- function(x, digits = 3) {
+  number <- sprintf(paste0("%.", digits, "f"), abs(x))
+  if_else(x < 0, paste("-", number), paste("+", number))
+}
 
 # The cleaning code is in scripts/01_cleaning.R. read_chunk() reads each
 # "## ---- name ----" section of the script, so every Part A chunk below
 # that has the same name runs that section of the script.
 read_chunk(here("scripts", "01_cleaning.R"))
+
+# The labels of the report's own code chunks, for the hidden chunks just
+# before the executive summary (see the note there). The Part A chunks,
+# whose labels start with "clean-", are left out because the first hidden
+# chunk runs the whole cleaning script; setdiff() also leaves out this setup
+# chunk, the CSS chunk and the two hidden chunks.
+chunk_labels <- all_labels()
+labels_to_run_first <- setdiff(chunk_labels[!str_starts(chunk_labels, "clean-")],
+                               c("setup", "report-styles", "run-cleaning-first",
+                                 "run-all-chunks-first"))
 ```
 
-```{css, echo = FALSE}
+```{css report-styles, echo = FALSE}
 /* Yellow boxes mark the places where the group writes its own text. */
 .group-to-write {
   background-color: #fff3cd;
@@ -45,10 +78,27 @@ read_chunk(here("scripts", "01_cleaning.R"))
 }
 ```
 
+<!-- The executive summary quotes results that are computed later in the
+report. R Markdown runs from top to bottom, so the two hidden chunks below
+run all the code once, before the summary: the first runs the cleaning
+script (Part A), and the second, through ref.label, runs the code of every
+other chunk of the report (labels_to_run_first, made in the setup chunk).
+The chunks then run again, visibly, in their own sections, with the same
+results (Part D sets set.seed(2027) right before sample()). If knitting
+stops at one of these two chunks, the error is in a chunk further down: run
+the chunks one by one in RStudio to find it. -->
+
+```{r run-cleaning-first, include = FALSE}
+source(here("scripts", "01_cleaning.R"))
+```
+
+```{r run-all-chunks-first, include = FALSE, ref.label = labels_to_run_first}
+```
+
 # Executive Summary
 
 ::: {.group-to-write}
-**[GROUP TO WRITE: the executive summary, at most 1 page, with no code and no jargon: the problem; the four datasets in one sentence each; the 3 to 5 key findings, each with its number; and the recommendations. Write it last, after Parts A to I.]**
+**[GROUP TO WRITE: the executive summary, at most 1 page, with no code and no jargon: the problem; the four datasets in one sentence each; the 3 to 5 key findings, each with its number; and the recommendations. Write it last, after Parts A to I. Key numbers, all computed later in this report: median yield `r sprintf("%.2f", med_white)` t/ha (white corn) and `r sprintf("%.2f", med_yellow)` t/ha (yellow corn), Part B; mean yellow corn yield `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha in Luzon, `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha in the Visayas and `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha in Mindanao, Part C; urea coefficient `r sprintf("%.3f", b[["fert_urea"]])` t/ha per unit and test-set RMSE `r sprintf("%.3f", test_rmse)` t/ha, Part D; logistic test-set accuracy `r sprintf("%.1f", 100 * logistic_metrics$accuracy[1])`% and AUC `r sprintf("%.3f", test_auc)`, Part F; adjusted yellow corn yield `r sprintf("%.2f", means_comparison$adjusted_mean[1])`, `r sprintf("%.2f", means_comparison$adjusted_mean[2])` and `r sprintf("%.2f", means_comparison$adjusted_mean[3])` t/ha (Luzon, Visayas, Mindanao), Part G; farmgate price forecast `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg for `r format(forecast_table$month[12], "%B %Y")` (95% interval `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])`), Part H.]**
 :::
 
 # Introduction
@@ -551,36 +601,1422 @@ kable(island_medians, digits = 2,
 ```
 
 ::: {.group-to-write}
-**[GROUP TO WRITE: 3 to 5 insights in plain language, each citing a number from the charts and tables above. Key numbers: median yield `r round(med_white, 2)` t/ha for white corn and `r round(med_yellow, 2)` t/ha for yellow corn; Pearson r between annual rainfall and yield `r round(r_white, 2)` (white corn) and `r round(r_yellow, 2)` (yellow corn); the largest producer in 2015-2024 was `r top_provinces$province[1]` with `r scales::comma(top_provinces$total_prod[1])` t; national yield in 2010 and 2024 is in the first table above and the medians by island group in the second; the farmgate price was `r round(price_first, 2)` PHP/kg in January 2010 and `r round(price_last, 2)` PHP/kg in December 2025, and highest at `r round(price_peak$price_php_kg, 2)` PHP/kg in `r format(price_peak$date, "%B %Y")`.]**
+**[GROUP TO WRITE: 3 to 5 insights in plain language, each citing a number from the charts and tables above. Key numbers: median yield `r sprintf("%.2f", med_white)` t/ha for white corn and `r sprintf("%.2f", med_yellow)` t/ha for yellow corn; Pearson r between annual rainfall and yield `r sprintf("%.2f", r_white)` (white corn) and `r sprintf("%.2f", r_yellow)` (yellow corn); the largest producer in 2015-2024 was `r top_provinces$province[1]` with `r scales::comma(top_provinces$total_prod[1])` t; national yield in 2010 and 2024 is in the first table above and the medians by island group in the second; the farmgate price was `r sprintf("%.2f", price_first)` PHP/kg in January 2010 and `r sprintf("%.2f", price_last)` PHP/kg in December 2025, and highest at `r sprintf("%.2f", price_peak$price_php_kg)` PHP/kg in `r format(price_peak$date, "%B %Y")`.]**
 :::
 
 # Part C. Hypothesis Testing
 
-To be completed in Phase 3.
+Each test follows the guide's five steps at α = `r alpha`. Each one is run in its parametric form and in the form the guide gives for when the assumptions fail, so both results are shown.
+
+## Test 1. White corn and yellow corn yield (two groups)
+
+### Step 1. Hypotheses
+
+$$
+H_0: \mu_{\text{white}} = \mu_{\text{yellow}} \qquad\qquad H_1: \mu_{\text{white}} \neq \mu_{\text{yellow}}
+$$
+
+$\mu_{\text{white}}$ and $\mu_{\text{yellow}}$ are the mean yields (t/ha) of white corn and yellow corn per province and year, 2015-2024.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: H0 and H1 in words.]**
+:::
+
+### Step 2. Test chosen
+
+The parametric test is Welch's two-sample t-test (`t.test()`). The guide's test for when its assumptions fail is the Wilcoxon rank-sum test (`wilcox.test()`). Step 4 runs both.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why this test fits the data, and which of the two results you rely on after the checks in Step 3.]**
+:::
+
+### Step 3. Assumption checks
+
+```{r c1-normality}
+# Shapiro-Wilk test of normality in each croptype. Its H0 is "the yields are
+# normally distributed", so p < alpha means normality is rejected.
+c1_normality <- analysis_data |>
+  group_by(croptype) |>
+  summarise(n = n(),
+            mean_yield = mean(yield_t_ha),
+            sd_yield = sd(yield_t_ha),
+            shapiro_w = shapiro.test(yield_t_ha)$statistic,
+            shapiro_p = shapiro.test(yield_t_ha)$p.value) |>
+  mutate(normality_rejected = if_else(shapiro_p < alpha, "Yes", "No"))
+
+c1_normality |>
+  mutate(shapiro_p = p_value_text(shapiro_p)) |>
+  kable(digits = 3,
+        col.names = c("Croptype", "n", "Mean yield (t/ha)", "SD (t/ha)",
+                      "Shapiro-Wilk W", "p-value", "Normality rejected at α = 0.05?"),
+        caption = "Test 1: normality of yield in each croptype (Shapiro-Wilk test)")
+```
+
+```{r c1-qq-plot, fig.cap = "Figure C1. Normal Q-Q plots of corn yield (t/ha) for each croptype, 2015-2024. If the yields were normally distributed, the points would lie on the black line. Source: PSA OpenSTAT (D1)."}
+p_c1_qq <- ggplot(analysis_data, aes(sample = yield_t_ha, color = croptype)) +
+  stat_qq() +
+  stat_qq_line(color = "black") +
+  facet_wrap(~ croptype) +
+  scale_color_manual(values = croptype_colors) +
+  labs(title = "Normal Q-Q plots of yield by croptype, 2015-2024",
+       x = "Theoretical quantiles (standard normal)",
+       y = "Yield quantiles (t/ha)",
+       caption = "Source: PSA OpenSTAT, corn production and area harvested by province (D1)") +
+  theme(legend.position = "none")
+p_c1_qq
+ggsave(here("figures", "c1_qq_yield_croptype.png"), p_c1_qq,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r c1-shared-province-years}
+# Most provinces grow both croptypes, so the same province and year often
+# has a white corn row and a yellow corn row. This counts them.
+# pivot_wider() makes one row per province and year, with one yield column
+# per croptype; clean_names() turns "White Corn" into white_corn.
+province_years <- analysis_data |>
+  select(province, year, croptype, yield_t_ha) |>
+  pivot_wider(names_from = croptype, values_from = yield_t_ha) |>
+  clean_names()
+n_province_years <- nrow(province_years)
+
+# The province-years that have both croptypes (used for the paired check).
+both_croptypes <- province_years |>
+  filter(!is.na(white_corn), !is.na(yellow_corn))
+n_both <- nrow(both_croptypes)
+
+tibble(province_years = n_province_years,
+       with_both_croptypes = n_both,
+       with_one_croptype = n_province_years - n_both) |>
+  kable(col.names = c("Province-years", "With both croptypes", "With one croptype"),
+        caption = "Test 1: province-years that have a white corn row and a yellow corn row")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the result of each check, in your words. Key numbers: Shapiro-Wilk `r p_value_sentence(c1_normality$shapiro_p[1])` for white corn and `r p_value_sentence(c1_normality$shapiro_p[2])` for yellow corn (n = `r c1_normality$n[1]` and `r c1_normality$n[2]`); `r n_both` of the `r n_province_years` province-years have both croptypes, so the two groups share provinces and years.]**
+:::
+
+### Step 4. Test results
+
+```{r c1-tests}
+# Welch's t-test compares the two means without assuming equal variances.
+c1_welch <- t.test(yield_t_ha ~ croptype, data = analysis_data)
+# Cohen's d with the two separate SDs (pooled_sd = FALSE), to match Welch.
+c1_cohens_d <- cohens_d(yield_t_ha ~ croptype, data = analysis_data,
+                        pooled_sd = FALSE)
+
+# The Wilcoxon rank-sum test compares the groups by ranks, so it does not
+# need normality. Its effect size is the rank-biserial correlation.
+# exact = FALSE: with this many rows, R uses the normal approximation.
+c1_wilcox <- wilcox.test(yield_t_ha ~ croptype, data = analysis_data,
+                         exact = FALSE)
+c1_rank_biserial <- rank_biserial(yield_t_ha ~ croptype, data = analysis_data)
+
+# Extra check for the shared province-years: a paired t-test on the
+# province-years with both croptypes (white minus yellow, same province
+# and year).
+c1_paired <- t.test(both_croptypes$white_corn, both_croptypes$yellow_corn,
+                    paired = TRUE)
+c1_paired_d <- cohens_d(both_croptypes$white_corn, both_croptypes$yellow_corn,
+                        paired = TRUE)
+
+c1_results <- tibble(
+  test = c("Welch two-sample t-test", "Wilcoxon rank-sum test",
+           "Paired t-test (extra check)"),
+  rows_used = c(nrow(analysis_data), nrow(analysis_data), 2 * n_both),
+  statistic_name = c("t", "W", "t"),
+  statistic = c(c1_welch$statistic, c1_wilcox$statistic, c1_paired$statistic),
+  df = c(c1_welch$parameter, NA, c1_paired$parameter),
+  p_value = c(c1_welch$p.value, c1_wilcox$p.value, c1_paired$p.value),
+  effect_size_name = c("Cohen's d", "Rank-biserial r", "Cohen's d (paired)"),
+  effect_size = c(c1_cohens_d$Cohens_d, c1_rank_biserial$r_rank_biserial,
+                  c1_paired_d$Cohens_d)
+) |>
+  mutate(decision = if_else(p_value < alpha, "Reject H0", "Do not reject H0"))
+
+c1_results |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 2, format.args = list(big.mark = ","),
+        col.names = c("Test", "Rows used", "Statistic", "Value", "df",
+                      "p-value", "Effect size", "Value", "Decision at α = 0.05"),
+        caption = "Test 1: white corn vs yellow corn yield")
+
+# The two group means and the difference (white minus yellow) with its 95%
+# confidence interval, from Welch's test and from the paired test.
+c1_means <- tibble(
+  result = c("Mean yield, white corn (t/ha)", "Mean yield, yellow corn (t/ha)",
+             "Difference, Welch (white - yellow)", "Difference, paired (white - yellow)"),
+  estimate = c(c1_welch$estimate[1], c1_welch$estimate[2],
+               c1_welch$estimate[1] - c1_welch$estimate[2], c1_paired$estimate),
+  ci_low = c(NA, NA, c1_welch$conf.int[1], c1_paired$conf.int[1]),
+  ci_high = c(NA, NA, c1_welch$conf.int[2], c1_paired$conf.int[2])
+)
+kable(c1_means, digits = 3,
+      col.names = c("Result", "Estimate", "95% CI, lower", "95% CI, upper"),
+      caption = "Test 1: group means and the mean difference")
+```
+
+### Step 5. Decision
+
+At α = `r alpha`: Welch's t-test, **`r c1_results$decision[1]`** (t = `r sprintf("%.2f", c1_results$statistic[1])`, df = `r sprintf("%.1f", c1_results$df[1])`, `r p_value_sentence(c1_results$p_value[1])`, Cohen's d = `r sprintf("%.2f", c1_results$effect_size[1])`); Wilcoxon rank-sum test, **`r c1_results$decision[2]`** (`r p_value_sentence(c1_results$p_value[2])`, rank-biserial r = `r sprintf("%.2f", c1_results$effect_size[2])`); paired check, **`r c1_results$decision[3]`** (`r p_value_sentence(c1_results$p_value[3])`).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: a one-sentence conclusion a manager would understand. Key numbers: mean yield `r sprintf("%.2f", c1_welch$estimate[1])` t/ha (white corn) and `r sprintf("%.2f", c1_welch$estimate[2])` t/ha (yellow corn), a difference of `r sprintf("%.2f", c1_welch$estimate[1] - c1_welch$estimate[2])` t/ha (95% CI `r sprintf("%.2f", c1_welch$conf.int[1])` to `r sprintf("%.2f", c1_welch$conf.int[2])`).]**
+:::
+
+## Test 2. Yellow corn yield in Luzon, Visayas and Mindanao (three groups)
+
+### Step 1. Hypotheses
+
+$$
+H_0: \mu_{\text{Luzon}} = \mu_{\text{Visayas}} = \mu_{\text{Mindanao}} \qquad\qquad H_1: \text{at least one } \mu_i \text{ differs}
+$$
+
+$\mu_i$ is the mean yellow corn yield (t/ha) per province and year in island group $i$, 2015-2024.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: H0 and H1 in words.]**
+:::
+
+### Step 2. Test chosen
+
+The parametric test is one-way ANOVA (`aov()`) followed by Tukey's HSD (`TukeyHSD()`) to see which pairs of island groups differ. The guide's test for when its assumptions fail is the Kruskal-Wallis test (`kruskal.test()`); `pairwise.wilcox.test()` then compares each pair. Step 4 runs both.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why this test fits the data, and which of the two results you rely on after the checks in Step 3.]**
+:::
+
+### Step 3. Assumption checks
+
+```{r c2-assumptions}
+# Yellow corn rows only.
+yellow_corn <- analysis_data |> filter(croptype == "Yellow Corn")
+count(yellow_corn, island_group) |>
+  kable(col.names = c("Island group", "Province-years"),
+        caption = "Test 2: yellow corn rows in each island group")
+
+# One-way ANOVA: yield explained by island group.
+c2_anova <- aov(yield_t_ha ~ island_group, data = yellow_corn)
+
+# Normality of the ANOVA residuals (Shapiro-Wilk) and equal variances in the
+# three groups (Levene's test, car::leveneTest). For both tests, p < alpha
+# means the assumption is rejected.
+c2_shapiro <- shapiro.test(residuals(c2_anova))
+c2_levene <- leveneTest(yield_t_ha ~ island_group, data = yellow_corn)
+
+c2_assumptions <- tibble(
+  assumption = c("Normality of the residuals", "Equal variances"),
+  test = c("Shapiro-Wilk, shapiro.test()", "Levene, car::leveneTest()"),
+  statistic = c(c2_shapiro$statistic, c2_levene$`F value`[1]),
+  p_value = c(c2_shapiro$p.value, c2_levene$`Pr(>F)`[1])
+) |>
+  mutate(rejected = if_else(p_value < alpha, "Yes", "No"))
+
+c2_assumptions |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 3,
+        col.names = c("Assumption", "Test", "Statistic", "p-value",
+                      "Assumption rejected at α = 0.05?"),
+        caption = "Test 2: assumption checks for the one-way ANOVA")
+```
+
+```{r c2-qq-plot, fig.cap = "Figure C2. Normal Q-Q plot of the one-way ANOVA residuals (yellow corn yield by island group), 2015-2024. If the residuals were normally distributed, the points would lie on the black line. Source: PSA OpenSTAT (D1)."}
+p_c2_qq <- tibble(residual = residuals(c2_anova)) |>
+  ggplot(aes(sample = residual)) +
+  stat_qq(color = "goldenrod") +
+  stat_qq_line(color = "black") +
+  labs(title = "Normal Q-Q plot of the ANOVA residuals, yellow corn, 2015-2024",
+       x = "Theoretical quantiles (standard normal)",
+       y = "Residual quantiles (t/ha)",
+       caption = "Source: PSA OpenSTAT, corn production and area harvested by province (D1)")
+p_c2_qq
+ggsave(here("figures", "c2_qq_anova_residuals.png"), p_c2_qq,
+       width = 8, height = 5, dpi = 150)
+```
+
+Figure B2 in Part B shows the spread of yellow corn yield in each island group.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the result of each check, in your words. Key numbers: Shapiro-Wilk `r p_value_sentence(c2_shapiro$p.value)` for the residuals; Levene's test `r p_value_sentence(c2_levene[["Pr(>F)"]][1])`.]**
+:::
+
+### Step 4. Test results
+
+```{r c2-tests}
+# The ANOVA table: summary() of the aov model. Row 1 is island_group, row 2
+# the residuals.
+c2_anova_table <- summary(c2_anova)[[1]]
+# Eta squared: the share of the variation in yield explained by island group.
+c2_eta <- eta_squared(c2_anova)
+
+# Kruskal-Wallis test (ranks, no normality needed) and its effect size,
+# epsilon squared.
+c2_kruskal <- kruskal.test(yield_t_ha ~ island_group, data = yellow_corn)
+c2_epsilon <- rank_epsilon_squared(yield_t_ha ~ island_group, data = yellow_corn)
+
+c2_results <- tibble(
+  test = c("One-way ANOVA, aov()", "Kruskal-Wallis, kruskal.test()"),
+  statistic_name = c("F", "Chi-squared"),
+  statistic = c(c2_anova_table$`F value`[1], c2_kruskal$statistic),
+  df = c(paste(c2_anova_table$Df[1], "and", c2_anova_table$Df[2]),
+         as.character(c2_kruskal$parameter)),
+  p_value = c(c2_anova_table$`Pr(>F)`[1], c2_kruskal$p.value),
+  effect_size_name = c("Eta squared", "Epsilon squared"),
+  effect_size = c(c2_eta$Eta2, c2_epsilon$rank_epsilon_squared)
+) |>
+  mutate(decision = if_else(p_value < alpha, "Reject H0", "Do not reject H0"))
+
+c2_results |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 3,
+        col.names = c("Test", "Statistic", "Value", "df", "p-value",
+                      "Effect size", "Value", "Decision at α = 0.05"),
+        caption = "Test 2: yellow corn yield by island group")
+
+# Tukey's HSD: every pair of island groups, with p-values adjusted for
+# making three comparisons.
+c2_tukey <- as.data.frame(TukeyHSD(c2_anova)$island_group) |>
+  rownames_to_column("comparison")
+c2_tukey |>
+  mutate(`p adj` = p_value_text(`p adj`)) |>
+  kable(digits = 3,
+        col.names = c("Comparison", "Difference in means (t/ha)",
+                      "95% CI, lower", "95% CI, upper", "Adjusted p-value"),
+        caption = "Test 2: Tukey HSD comparisons after the ANOVA")
+
+# Pairwise Wilcoxon tests after Kruskal-Wallis, with Holm-adjusted p-values.
+# as.table() and as.data.frame() turn the matrix of p-values into a table;
+# the empty half of the matrix (NA) is dropped.
+c2_pairwise <- pairwise.wilcox.test(yellow_corn$yield_t_ha,
+                                    yellow_corn$island_group,
+                                    p.adjust.method = "holm", exact = FALSE)
+c2_pairwise_table <- as.data.frame(as.table(c2_pairwise$p.value)) |>
+  filter(!is.na(Freq)) |>
+  transmute(comparison = paste(Var1, "-", Var2),
+            p_value_holm = p_value_text(Freq))
+kable(c2_pairwise_table,
+      col.names = c("Comparison", "Holm-adjusted p-value"),
+      caption = "Test 2: pairwise Wilcoxon tests after Kruskal-Wallis")
+
+# Mean and median yield of each island group, for the conclusion.
+c2_group_means <- yellow_corn |>
+  group_by(island_group) |>
+  summarise(n = n(), mean_yield = mean(yield_t_ha),
+            median_yield = median(yield_t_ha))
+kable(c2_group_means, digits = 2,
+      col.names = c("Island group", "n", "Mean yield (t/ha)", "Median yield (t/ha)"),
+      caption = "Test 2: yellow corn yield by island group")
+```
+
+### Step 5. Decision
+
+At α = `r alpha`: one-way ANOVA, **`r c2_results$decision[1]`** (F = `r sprintf("%.2f", c2_results$statistic[1])`, df = `r c2_results$df[1]`, `r p_value_sentence(c2_results$p_value[1])`, η² = `r sprintf("%.3f", c2_results$effect_size[1])`); Kruskal-Wallis test, **`r c2_results$decision[2]`** (χ² = `r sprintf("%.2f", c2_results$statistic[2])`, df = `r c2_results$df[2]`, `r p_value_sentence(c2_results$p_value[2])`, ε² = `r sprintf("%.3f", c2_results$effect_size[2])`).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: a one-sentence conclusion a manager would understand, naming which island groups differ (Tukey and pairwise Wilcoxon tables). Key numbers: mean yellow corn yield `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha in Luzon, `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha in the Visayas and `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha in Mindanao.]**
+:::
+
+## Test 3. Rainfall and yield (two numeric variables)
+
+### Step 1. Hypotheses
+
+For each croptype:
+
+$$
+H_0: \rho = 0 \qquad\qquad H_1: \rho \neq 0
+$$
+
+$\rho$ is the correlation between annual rainfall (mm) at the province capital and yield (t/ha), 2015-2024.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: H0 and H1 in words.]**
+:::
+
+### Step 2. Test chosen
+
+The parametric test is Pearson's correlation test (`cor.test()`). The guide's test for when its assumptions fail is Spearman's rank correlation (`cor.test(method = "spearman")`). Step 4 runs both, separately for white corn and yellow corn.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why this test fits the data, and which of the two results you rely on after the check in Step 3.]**
+:::
+
+### Step 3. Assumption check: linearity
+
+```{r c3-linearity, fig.cap = "Figure C3. Annual rainfall (mm) at the province capital against corn yield (t/ha) for each croptype, 2015-2024, with a straight line (black) and a LOESS curve (blue), which follows the points without assuming a straight line. Sources: PSA OpenSTAT (D1), NASA POWER (D2)."}
+p_c3_linearity <- ggplot(analysis_data,
+                         aes(x = rain_mm, y = yield_t_ha, color = croptype)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE, color = "black") +
+  geom_smooth(method = "loess", se = FALSE, color = "steelblue") +
+  facet_wrap(~ croptype) +
+  scale_color_manual(values = croptype_colors) +
+  labs(title = "Rainfall and yield: straight line (black) and LOESS curve (blue), 2015-2024",
+       x = "Annual rainfall at the province capital (mm)", y = "Yield (t/ha)",
+       caption = "Sources: PSA OpenSTAT, yield (D1); NASA POWER, rainfall (D2)") +
+  theme(legend.position = "none")
+p_c3_linearity
+ggsave(here("figures", "c3_rainfall_yield_linearity.png"), p_c3_linearity,
+       width = 8, height = 5, dpi = 150)
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: whether the relationship looks linear in each croptype (do the black line and the blue curve agree?), and what that means for Pearson vs Spearman.]**
+:::
+
+### Step 4. Test results
+
+```{r c3-tests}
+# Each croptype is tested on its own: white and yellow corn yields are very
+# different (Test 1), so pooling them would mix two groups in one cloud of
+# points. yellow_corn was made in Test 2.
+white_corn <- analysis_data |> filter(croptype == "White Corn")
+
+# Pearson: linear correlation. Spearman: correlation of the ranks, which
+# needs neither a straight line nor normality. exact = FALSE: with ties in
+# the data, R uses the normal approximation for Spearman's p-value.
+c3_pearson_white <- cor.test(white_corn$rain_mm, white_corn$yield_t_ha,
+                             method = "pearson")
+c3_spearman_white <- cor.test(white_corn$rain_mm, white_corn$yield_t_ha,
+                              method = "spearman", exact = FALSE)
+c3_pearson_yellow <- cor.test(yellow_corn$rain_mm, yellow_corn$yield_t_ha,
+                              method = "pearson")
+c3_spearman_yellow <- cor.test(yellow_corn$rain_mm, yellow_corn$yield_t_ha,
+                               method = "spearman", exact = FALSE)
+
+c3_results <- tibble(
+  croptype = c("White Corn", "White Corn", "Yellow Corn", "Yellow Corn"),
+  test = c("Pearson r", "Spearman rho", "Pearson r", "Spearman rho"),
+  n = c(nrow(white_corn), nrow(white_corn), nrow(yellow_corn), nrow(yellow_corn)),
+  estimate = c(c3_pearson_white$estimate, c3_spearman_white$estimate,
+               c3_pearson_yellow$estimate, c3_spearman_yellow$estimate),
+  ci_low = c(c3_pearson_white$conf.int[1], NA, c3_pearson_yellow$conf.int[1], NA),
+  ci_high = c(c3_pearson_white$conf.int[2], NA, c3_pearson_yellow$conf.int[2], NA),
+  statistic_name = c("t", "S", "t", "S"),
+  statistic = c(c3_pearson_white$statistic, c3_spearman_white$statistic,
+                c3_pearson_yellow$statistic, c3_spearman_yellow$statistic),
+  df = c(c3_pearson_white$parameter, NA, c3_pearson_yellow$parameter, NA),
+  p_value = c(c3_pearson_white$p.value, c3_spearman_white$p.value,
+              c3_pearson_yellow$p.value, c3_spearman_yellow$p.value)
+) |>
+  mutate(decision = if_else(p_value < alpha, "Reject H0", "Do not reject H0"))
+
+c3_results |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 3, format.args = list(big.mark = ","),
+        col.names = c("Croptype", "Test", "n", "Correlation (effect size)",
+                      "95% CI, lower", "95% CI, upper", "Statistic", "Value",
+                      "df", "p-value", "Decision at α = 0.05"),
+        caption = "Test 3: correlation between annual rainfall and yield")
+```
+
+The correlation coefficient is itself the effect size of this test.
+
+### Step 5. Decision
+
+At α = `r alpha`: white corn, Pearson **`r c3_results$decision[1]`** (r = `r sprintf("%.3f", c3_results$estimate[1])`, `r p_value_sentence(c3_results$p_value[1])`) and Spearman **`r c3_results$decision[2]`** (rho = `r sprintf("%.3f", c3_results$estimate[2])`, `r p_value_sentence(c3_results$p_value[2])`); yellow corn, Pearson **`r c3_results$decision[3]`** (r = `r sprintf("%.3f", c3_results$estimate[3])`, `r p_value_sentence(c3_results$p_value[3])`) and Spearman **`r c3_results$decision[4]`** (rho = `r sprintf("%.3f", c3_results$estimate[4])`, `r p_value_sentence(c3_results$p_value[4])`).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: a one-sentence conclusion a manager would understand for each croptype, keeping in mind that a large p-value means "not enough evidence", not "no relationship", and that a correlation does not show that rainfall causes the yield.]**
+:::
 
 # Part D. Linear Regression
 
-To be completed in Phase 3.
+## Outcome, model data and the 70/30 split
+
+The outcome (Y) is yield (t/ha): the yield of one croptype in one province and year.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: which research question the regression answers, and why yield is the outcome.]**
+:::
+
+```{r d-model-data}
+# The rows without a fertilizer value, by region and year.
+missing_fertilizer <- analysis_data |>
+  filter(is.na(fert_urea)) |>
+  count(region_key, year, name = "rows")
+kable(missing_fertilizer, col.names = c("Region", "Year", "Rows"),
+      caption = "Rows without a fertilizer value (left out of Parts D to G)")
+
+# Rows without a fertilizer value cannot be used in a model with fertilizer
+# as a predictor, so they are left out of Parts D to G.
+# rain_100mm is rainfall in hundreds of mm. A coefficient for rain_100mm is
+# then "per 100 mm", which is easier to read than a tiny number per 1 mm.
+model_data <- analysis_data |>
+  filter(!is.na(fert_urea)) |>
+  mutate(rain_100mm = rain_mm / 100)
+```
+
+Parts D to G use the `r nrow(model_data)` rows of `analysis_data` that have a fertilizer value; the `r sum(missing_fertilizer$rows)` rows in the table above are left out.
+
+```{r d-split}
+# 70/30 split: the training set fits the models, the test set checks them on
+# rows they have not seen. set.seed(2027) makes sample() pick the same rows
+# every time the report is knitted.
+set.seed(2027)
+train_rows <- sample(nrow(model_data), size = round(0.7 * nrow(model_data)))
+train_data <- model_data[train_rows, ]
+test_data <- model_data[-train_rows, ]
+
+tibble(set = c("Training set (70%)", "Test set (30%)", "All model rows"),
+       rows = c(nrow(train_data), nrow(test_data), nrow(model_data))) |>
+  kable(col.names = c("Set", "Rows"), format.args = list(big.mark = ","),
+        caption = "The 70/30 split of the model data (set.seed(2027), then sample())")
+```
+
+## Simple regression
+
+```{r d-predictor-correlations}
+# Correlation of each numeric predictor with yield in the training set,
+# strongest first. Production and area are left out: yield is production /
+# area, so they are part of the outcome, not predictors of it.
+predictor_correlations <- train_data |>
+  select(yield_t_ha, rain_mm, temp_c, rh_pct, fert_area_applied,
+         fert_all_grades, fert_urea) |>
+  pivot_longer(-yield_t_ha, names_to = "predictor", values_to = "value") |>
+  group_by(predictor) |>
+  summarise(r = cor(value, yield_t_ha)) |>
+  arrange(desc(abs(r)))
+
+kable(predictor_correlations, digits = 3,
+      col.names = c("Predictor", "Pearson r with yield"),
+      caption = "Correlation of each numeric predictor with yield, training set (strongest first)")
+```
+
+```{r d-simple-regression}
+# Simple regression with the strongest single predictor in the table above,
+# urea fertilizer use (fert_urea).
+simple_model <- lm(yield_t_ha ~ fert_urea, data = train_data)
+simple_summary <- summary(simple_model)
+
+simple_table <- as.data.frame(simple_summary$coefficients) |>
+  rownames_to_column("term")
+simple_table |>
+  mutate(`Pr(>|t|)` = p_value_text(`Pr(>|t|)`)) |>
+  kable(digits = 3,
+        col.names = c("Term", "Estimate", "Std. error", "t value", "p-value"),
+        caption = paste0("Simple regression, lm(yield_t_ha ~ fert_urea), training set: R² = ",
+                         round(simple_summary$r.squared, 3)))
+```
+
+```{r d-simple-plot, fig.cap = "Figure D1. Urea fertilizer use in the region against corn yield (t/ha), training set, 2015-2024, with the simple regression line. Each column of points is one region and year, because D5 gives fertilizer use by region. Sources: PSA OpenSTAT (D1, D5)."}
+p_simple <- ggplot(train_data, aes(x = fert_urea, y = yield_t_ha)) +
+  geom_point(aes(color = croptype), alpha = 0.5) +
+  geom_smooth(method = "lm", se = TRUE, color = "black") +
+  scale_color_manual(values = croptype_colors) +
+  labs(title = "Urea fertilizer use and corn yield, training set, 2015-2024",
+       x = "Urea fertilizer use in the region (unit not stated by PSA)",
+       y = "Yield (t/ha)", color = "Croptype",
+       caption = "Sources: PSA OpenSTAT, yield (D1) and fertilizer use by region (D5)")
+p_simple
+ggsave(here("figures", "d1_simple_regression.png"), p_simple,
+       width = 8, height = 5, dpi = 150)
+```
+
+Simple regression: slope = `r sprintf("%.3f", coef(simple_model)[2])` t/ha per unit of urea, R² = `r sprintf("%.3f", simple_summary$r.squared)`, `r p_value_sentence(simple_summary$coefficients[2, 4])`.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the slope, R² and p-value mean in context.]**
+:::
+
+## Multiple regression
+
+```{r d-multiple-regression}
+# Model A: croptype (categorical), annual rainfall and mean temperature (from
+# D2) and urea fertilizer use (from D5).
+model_a <- lm(yield_t_ha ~ croptype + rain_100mm + temp_c + fert_urea,
+              data = train_data)
+# Model B: model A plus island group (categorical).
+model_b <- lm(yield_t_ha ~ croptype + rain_100mm + temp_c + fert_urea + island_group,
+              data = train_data)
+
+# Higher adjusted R-squared and lower AIC are better.
+model_comparison <- tibble(
+  model = c("Model A", "Model B"),
+  predictors = c("croptype + rain_100mm + temp_c + fert_urea",
+                 "croptype + rain_100mm + temp_c + fert_urea + island_group"),
+  adj_r_squared = c(summary(model_a)$adj.r.squared, summary(model_b)$adj.r.squared),
+  aic = c(AIC(model_a), AIC(model_b))
+)
+kable(model_comparison, digits = 3,
+      col.names = c("Model", "Predictors", "Adjusted R²", "AIC"),
+      caption = "Two candidate multiple regression models, training set")
+```
+
+```{r d-final-model}
+# Model B has the higher adjusted R-squared and the lower AIC in the table
+# above, so it is the final model for the rest of Parts D and E. stopifnot()
+# stops the knit with an error if that is ever not true.
+stopifnot(AIC(model_b) < AIC(model_a),
+          summary(model_b)$adj.r.squared > summary(model_a)$adj.r.squared)
+final_model <- model_b
+final_summary <- summary(final_model)
+b <- coef(final_model)
+
+final_coefficients <- as.data.frame(final_summary$coefficients) |>
+  rownames_to_column("term")
+final_coefficients |>
+  mutate(`Pr(>|t|)` = p_value_text(`Pr(>|t|)`)) |>
+  kable(digits = 3,
+        col.names = c("Term", "Estimate", "Std. error", "t value", "p-value"),
+        caption = paste0("Final model (model B), training set: R² = ",
+                         round(final_summary$r.squared, 3), ", adjusted R² = ",
+                         round(final_summary$adj.r.squared, 3), ", n = ",
+                         nrow(train_data)))
+```
+
+The fitted equation of the final model (training set):
+
+$$
+\widehat{\text{yield}} = `r sprintf("%.3f", b[["(Intercept)"]])` `r signed(b[["croptypeYellow Corn"]])`\,\text{Yellow} `r signed(b[["rain_100mm"]])`\,\text{Rain}_{100} `r signed(b[["temp_c"]])`\,\text{Temp} `r signed(b[["fert_urea"]])`\,\text{Urea} `r signed(b[["island_groupVisayas"]])`\,\text{Visayas} `r signed(b[["island_groupMindanao"]])`\,\text{Mindanao}
+$$
+
+Yield is in t/ha. Yellow = 1 for yellow corn and 0 for white corn. Rain₁₀₀ is annual rainfall at the province capital in hundreds of mm. Temp is the mean temperature (°C). Urea is urea fertilizer use in the region (unit not stated by PSA). Visayas and Mindanao are 1 for a province in that island group; Luzon is the reference group (both 0).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why model B was chosen (the comparison table above), and an interpretation of every coefficient in context, for example "holding the other predictors constant, each additional 100 mm of rainfall is associated with ... t/ha higher yield". Key numbers: Yellow `r sprintf("%.3f", b[["croptypeYellow Corn"]])` t/ha; rainfall `r sprintf("%.3f", b[["rain_100mm"]])` t/ha per 100 mm (`r p_value_sentence(final_summary$coefficients["rain_100mm", 4])`); temperature `r sprintf("%.3f", b[["temp_c"]])` t/ha per °C (`r p_value_sentence(final_summary$coefficients["temp_c", 4])`); urea `r sprintf("%.3f", b[["fert_urea"]])` t/ha per unit (`r p_value_sentence(final_summary$coefficients["fert_urea", 4])`); Visayas `r sprintf("%.3f", b[["island_groupVisayas"]])` t/ha (`r p_value_sentence(final_summary$coefficients["island_groupVisayas", 4])`) and Mindanao `r sprintf("%.3f", b[["island_groupMindanao"]])` t/ha (`r p_value_sentence(final_summary$coefficients["island_groupMindanao", 4])`) compared with Luzon.]**
+:::
+
+## Evaluation on the test set and on D4
+
+```{r d-evaluation}
+# RMSE: square root of the mean squared prediction error. MAE: mean absolute
+# prediction error. Both are in t/ha; smaller is better.
+train_predictions <- predict(final_model, newdata = train_data)
+test_predictions <- predict(final_model, newdata = test_data)
+
+# D4 (2010-2014) gets the same rainfall variable and the same filter, then
+# the final model (fitted on 2015-2024) predicts its yields.
+validation_model_data <- validation_data |>
+  filter(!is.na(fert_urea)) |>
+  mutate(rain_100mm = rain_mm / 100)
+validation_predictions <- predict(final_model, newdata = validation_model_data)
+
+regression_metrics <- tibble(
+  data_set = c("Training set", "Test set", "D4 validation"),
+  years = c("2015-2024", "2015-2024", "2010-2014"),
+  rows = c(nrow(train_data), nrow(test_data), nrow(validation_model_data)),
+  rmse = c(sqrt(mean((train_data$yield_t_ha - train_predictions)^2)),
+           sqrt(mean((test_data$yield_t_ha - test_predictions)^2)),
+           sqrt(mean((validation_model_data$yield_t_ha - validation_predictions)^2))),
+  mae = c(mean(abs(train_data$yield_t_ha - train_predictions)),
+          mean(abs(test_data$yield_t_ha - test_predictions)),
+          mean(abs(validation_model_data$yield_t_ha - validation_predictions)))
+)
+kable(regression_metrics, digits = 3, format.args = list(big.mark = ","),
+      col.names = c("Data", "Years", "Rows", "RMSE (t/ha)", "MAE (t/ha)"),
+      caption = "Prediction errors of the final model")
+
+test_rmse <- regression_metrics$rmse[2]
+test_mae <- regression_metrics$mae[2]
+validation_rmse <- regression_metrics$rmse[3]
+# How much RMSE changes from the test set to D4, in t/ha and in percent.
+rmse_change <- validation_rmse - test_rmse
+rmse_change_pct <- 100 * rmse_change / test_rmse
+```
+
+```{r d-predicted-actual, fig.cap = "Figure D2. Predicted against actual corn yield (t/ha) for the test set (2015-2024) and the D4 validation data (2010-2014). Points on the dashed line are predicted exactly. Sources: PSA OpenSTAT (D1, D4, D5), NASA POWER (D2)."}
+predicted_actual <- bind_rows(
+  tibble(data_set = "Test set (2015-2024)", actual = test_data$yield_t_ha,
+         predicted = test_predictions, croptype = test_data$croptype),
+  tibble(data_set = "D4 validation (2010-2014)",
+         actual = validation_model_data$yield_t_ha,
+         predicted = validation_predictions,
+         croptype = validation_model_data$croptype)
+)
+
+p_predicted_actual <- ggplot(predicted_actual,
+                             aes(x = predicted, y = actual, color = croptype)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  facet_wrap(~ data_set) +
+  scale_color_manual(values = croptype_colors) +
+  labs(title = "Predicted and actual yield, final regression model",
+       x = "Predicted yield (t/ha)", y = "Actual yield (t/ha)", color = "Croptype",
+       caption = "Sources: PSA OpenSTAT (D1, D4, D5); NASA POWER (D2)")
+p_predicted_actual
+ggsave(here("figures", "d2_predicted_vs_actual.png"), p_predicted_actual,
+       width = 8, height = 5, dpi = 150)
+```
+
+Test set: RMSE = `r sprintf("%.3f", test_rmse)` t/ha, MAE = `r sprintf("%.3f", test_mae)` t/ha. D4 (2010-2014): RMSE = `r sprintf("%.3f", validation_rmse)` t/ha, a change of `r sprintf("%+.3f", rmse_change)` t/ha (`r sprintf("%+.1f", rmse_change_pct)`%) from the test set.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the test-set RMSE and MAE mean for the decision-maker, and what the change in RMSE on D4 says about whether the model holds in other years.]**
+:::
 
 # Part E. Model Diagnostics and Ethics
 
-To be completed in Phase 3.
+## Diagnostic plots
+
+```{r e-diagnostic-plots, fig.cap = "Figure E1. The four diagnostic plots of the final regression model from plot(model): residuals vs fitted values (top left), normal Q-Q (top right), scale-location (bottom left) and residuals vs leverage (bottom right). Training set, 2015-2024. Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2).", fig.width = 9, fig.height = 8}
+# par(mfrow = c(2, 2)) puts the four plots in a 2 x 2 grid.
+par(mfrow = c(2, 2))
+plot(final_model)
+par(mfrow = c(1, 1))
+
+# The same plots, saved as a PNG file in figures/.
+png(here("figures", "e1_diagnostic_plots.png"), width = 1800, height = 1600,
+    res = 200)
+par(mfrow = c(2, 2))
+plot(final_model)
+invisible(dev.off())
+```
+
+```{r e-cooks-distance, fig.cap = "Figure E2. Cook's distance of each training row in the final regression model, plot(model, 4). The dashed red line is the rule-of-thumb limit 4/n. Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2)."}
+cooks_d <- cooks.distance(final_model)
+cooks_limit <- 4 / nrow(train_data)
+
+plot(final_model, 4)
+abline(h = cooks_limit, lty = 2, col = "red")
+
+png(here("figures", "e2_cooks_distance.png"), width = 1600, height = 1000,
+    res = 200)
+plot(final_model, 4)
+abline(h = cooks_limit, lty = 2, col = "red")
+invisible(dev.off())
+```
+
+## Assumption checks
+
+```{r e-assumption-tests}
+# Normality of the residuals: Shapiro-Wilk. Equal variance: Breusch-Pagan
+# (lmtest::bptest). For both, p > 0.05 meets the rule of thumb.
+e_shapiro <- shapiro.test(residuals(final_model))
+e_bp <- bptest(final_model)
+
+# Multicollinearity: car::vif(). island_group has 2 dummy variables, so vif()
+# gives a generalized VIF (GVIF) for each predictor.
+e_vif <- as.data.frame(vif(final_model)) |>
+  rownames_to_column("predictor")
+largest_vif <- max(e_vif$GVIF)
+n_influential <- sum(cooks_d > cooks_limit)
+
+diagnostics_table <- tibble(
+  assumption = c("Linearity", "Normality of residuals", "Equal variance",
+                 "Multicollinearity", "Influential points"),
+  check = c("Residuals vs fitted, Figure E1 top left",
+            "Shapiro-Wilk test, Q-Q plot in Figure E1",
+            "Breusch-Pagan test, lmtest::bptest()",
+            "car::vif()", "Cook's distance, Figure E2"),
+  result = c("See Figure E1",
+             paste0("W = ", round(e_shapiro$statistic, 3), ", ", p_value_sentence(e_shapiro$p.value)),
+             paste0("BP = ", round(e_bp$statistic, 2), ", ", p_value_sentence(e_bp$p.value)),
+             paste0("Largest GVIF = ", round(largest_vif, 2)),
+             paste0(n_influential, " of ", nrow(train_data), " rows above 4/n = ",
+                    round(cooks_limit, 4), "; largest = ", round(max(cooks_d), 4))),
+  rule_of_thumb = c("No curved pattern", "p > 0.05 and points near the line",
+                    "p > 0.05", "VIF < 5", "Cook's D < 4/n"),
+  rule_met = c("Group to judge from the plot",
+               if_else(e_shapiro$p.value > alpha, "Yes", "No"),
+               if_else(e_bp$p.value > alpha, "Yes", "No"),
+               if_else(largest_vif < 5, "Yes", "No"),
+               if_else(n_influential == 0, "Yes", "No"))
+)
+kable(diagnostics_table,
+      col.names = c("Assumption", "Check", "Result", "Rule of thumb", "Rule met?"),
+      caption = "Diagnostics of the final regression model")
+
+kable(e_vif, digits = 3,
+      col.names = c("Predictor", "GVIF", "Df", "GVIF^(1/(2 Df))"),
+      caption = "Variance inflation factors of the final model (car::vif())")
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the verdict for each of the five checks, including linearity from the residuals vs fitted plot. Key numbers: Shapiro-Wilk `r p_value_sentence(e_shapiro$p.value)`; Breusch-Pagan `r p_value_sentence(e_bp$p.value)`; largest GVIF `r sprintf("%.2f", largest_vif)`; `r n_influential` rows with Cook's D above 4/n.]**
+:::
+
+## Refits
+
+The guide's fixes are a log-transformed Y or robust standard errors when the variance is unequal, and refitting with and without the influential points. All three are below.
+
+```{r e-robust-se}
+# Robust (heteroskedasticity-consistent, HC3) standard errors stay valid when
+# the residual variance is unequal. They change the standard errors and
+# p-values, not the coefficients or the predictions.
+robust_test <- coeftest(final_model, vcov. = vcovHC(final_model, type = "HC3"))
+
+robust_table <- tibble(
+  term = rownames(robust_test),
+  estimate = robust_test[, "Estimate"],
+  usual_se = final_summary$coefficients[, "Std. Error"],
+  robust_se = robust_test[, "Std. Error"],
+  usual_p = p_value_text(final_summary$coefficients[, "Pr(>|t|)"]),
+  robust_p = p_value_text(robust_test[, "Pr(>|t|)"])
+)
+kable(robust_table, digits = 3,
+      col.names = c("Term", "Estimate", "Usual SE", "Robust SE (HC3)",
+                    "Usual p-value", "Robust p-value"),
+      caption = "Final model with usual and robust (HC3) standard errors")
+```
+
+```{r e-log-check}
+# The same predictors with log(yield) as the outcome, to see whether the
+# log transform helps the normality and equal-variance checks.
+log_model <- lm(log(yield_t_ha) ~ croptype + rain_100mm + temp_c + fert_urea + island_group,
+                data = train_data)
+log_shapiro <- shapiro.test(residuals(log_model))
+log_bp <- bptest(log_model)
+
+tibble(model = c("Final model, yield (t/ha)", "Same predictors, log(yield)"),
+       shapiro_p = p_value_text(c(e_shapiro$p.value, log_shapiro$p.value)),
+       bp_p = p_value_text(c(e_bp$p.value, log_bp$p.value))) |>
+  kable(col.names = c("Model", "Shapiro-Wilk p-value", "Breusch-Pagan p-value"),
+        caption = "Normality and equal-variance checks with and without a log-transformed outcome")
+```
+
+```{r e-influential}
+# The 10 training rows with the largest Cook's distance, to investigate them.
+influential_rows <- train_data |>
+  mutate(cooks_d = cooks_d) |>
+  slice_max(cooks_d, n = 10) |>
+  select(province, croptype, year, yield_t_ha, rain_mm, temp_c, fert_urea, cooks_d)
+kable(influential_rows, digits = 3,
+      col.names = c("Province", "Croptype", "Year", "Yield (t/ha)", "Rainfall (mm)",
+                    "Temperature (°C)", "Urea", "Cook's D"),
+      caption = "The 10 most influential training rows (largest Cook's distance)")
+
+# Refit without the rows above 4/n and compare the coefficients.
+model_without_influential <- lm(formula(final_model),
+                                data = train_data[cooks_d <= cooks_limit, ])
+tibble(term = names(coef(final_model)),
+       all_rows = coef(final_model),
+       without_influential = coef(model_without_influential),
+       change = without_influential - all_rows) |>
+  kable(digits = 3,
+        col.names = c("Term", "All training rows", "Without the influential rows", "Change"),
+        caption = paste0("Final model refitted without the ", n_influential,
+                         " rows with Cook's D above 4/n"))
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: which refit you keep and why (robust standard errors, the log model, or with and without the influential points), and whether any conclusion changes. Key numbers: the tables above.]**
+:::
+
+## Data ethics
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the ethics paragraph: one way the data or the model could be biased or misused (missing groups, proxy variables, unequal coverage), and what you did or recommend about it. Facts you can use: the weather (D2) is measured at one point per province, its capital, not across its farms; fertilizer use (D5) is a regional figure, given to every province in the region; `r sum(no_weather_summary$rows)` rows (`r paste(unique(no_weather_summary$province), collapse = " and ")`) had no weather data and were left out in Part A; `r sum(is.na(analysis_data$fert_urea))` BARMM rows have no fertilizer value.]**
+:::
 
 # Part F. Logistic Regression
 
-To be completed in Phase 3.
+## Binary outcome
+
+`high_yield` is 1 when a province's yield is above the national yield of the same croptype and year, and 0 otherwise. The national yield is national production divided by national area harvested (the PHILIPPINES rows of D1 and D4, in `national_corn`).
+
+```{r f-outcome}
+# National yield of each croptype and year.
+national_yield <- national_corn |>
+  select(croptype, year, national_yield_t_ha = yield_t_ha)
+
+# high_yield = 1 above the national yield, 0 otherwise.
+logistic_data <- model_data |>
+  left_join(national_yield, by = c("croptype", "year")) |>
+  mutate(high_yield = if_else(yield_t_ha > national_yield_t_ha, 1, 0))
+
+# The join must not add or lose rows (one national yield per croptype and
+# year), so the row order is the same as model_data and the Part D split can
+# be reused: the same training and test rows.
+stopifnot(nrow(logistic_data) == nrow(model_data))
+logistic_train <- logistic_data[train_rows, ]
+logistic_test <- logistic_data[-train_rows, ]
+
+logistic_data |>
+  count(croptype, high_yield) |>
+  group_by(croptype) |>
+  mutate(share = n / sum(n)) |>
+  ungroup() |>
+  kable(digits = 3,
+        col.names = c("Croptype", "high_yield", "Rows", "Share of the croptype"),
+        caption = "The binary outcome: province above (1) or not above (0) the national yield")
+```
+
+`r sprintf("%.1f", 100 * mean(logistic_data$high_yield))`% of the model rows have `high_yield` = 1.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: why this outcome matters to the decision-maker, and why the national yield is the cut-off.]**
+:::
+
+## Model and odds ratios
+
+```{r f-model}
+# Logistic regression on the training set, with the same predictors as the
+# final linear model in Part D.
+logistic_model <- glm(high_yield ~ croptype + rain_100mm + temp_c + fert_urea + island_group,
+                      family = binomial, data = logistic_train)
+logistic_summary <- summary(logistic_model)
+g <- coef(logistic_model)
+
+# Odds ratios with 95% confidence intervals, as in the guide. confint() on a
+# glm uses the profile likelihood.
+odds_ratios <- exp(cbind(OR = coef(logistic_model), confint(logistic_model)))
+
+odds_ratio_table <- as.data.frame(odds_ratios) |>
+  rownames_to_column("term") |>
+  mutate(p_value = logistic_summary$coefficients[, "Pr(>|z|)"])
+odds_ratio_table |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 3,
+        col.names = c("Term", "Odds ratio", "95% CI, lower", "95% CI, upper", "p-value"),
+        caption = "Logistic regression on the training set: odds ratios with 95% confidence intervals")
+```
+
+The fitted equation (training set), where $p$ is the probability that `high_yield` = 1:
+
+$$
+\log\left(\frac{p}{1-p}\right) = `r sprintf("%.3f", g[["(Intercept)"]])` `r signed(g[["croptypeYellow Corn"]])`\,\text{Yellow} `r signed(g[["rain_100mm"]])`\,\text{Rain}_{100} `r signed(g[["temp_c"]])`\,\text{Temp} `r signed(g[["fert_urea"]])`\,\text{Urea} `r signed(g[["island_groupVisayas"]])`\,\text{Visayas} `r signed(g[["island_groupMindanao"]])`\,\text{Mindanao}
+$$
+
+The predictors are the same as in the Part D equation.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: interpret at least two odds ratios, for example "each extra unit of urea multiplies the odds of an above-national yield by ...". Key numbers: urea OR = `r sprintf("%.3f", odds_ratios["fert_urea", "OR"])` (95% CI `r sprintf("%.3f", odds_ratios["fert_urea", 2])` to `r sprintf("%.3f", odds_ratios["fert_urea", 3])`); temperature OR = `r sprintf("%.3f", odds_ratios["temp_c", "OR"])` per °C (95% CI `r sprintf("%.3f", odds_ratios["temp_c", 2])` to `r sprintf("%.3f", odds_ratios["temp_c", 3])`); yellow corn OR = `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", "OR"])` (95% CI `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 2])` to `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 3])`).]**
+:::
+
+## Predictions on the test set
+
+```{r f-test-predictions}
+# Predicted probability of high_yield = 1 for every test row, then a class:
+# 1 when the probability is above the 0.5 threshold, 0 otherwise.
+threshold <- 0.5
+test_probabilities <- predict(logistic_model, newdata = logistic_test,
+                              type = "response")
+test_classes <- if_else(test_probabilities > threshold, 1, 0)
+
+# caret::confusionMatrix() needs factors with the same levels; positive = "1"
+# makes "above the national yield" the positive class.
+logistic_cm <- confusionMatrix(factor(test_classes, levels = c(0, 1)),
+                               factor(logistic_test$high_yield, levels = c(0, 1)),
+                               positive = "1")
+
+# The confusion matrix as a table: rows are predictions, columns the truth.
+confusion_long <- as.data.frame(logistic_cm$table)
+confusion_long |>
+  pivot_wider(names_from = Reference, values_from = Freq,
+              names_prefix = "Actual ") |>
+  kable(col.names = c("Predicted", "Actual 0", "Actual 1"),
+        caption = paste0("Confusion matrix on the test set (threshold ", threshold,
+                         "; ", nrow(logistic_test), " rows)"))
+```
+
+```{r f-roc, fig.cap = "Figure F1. ROC curve of the logistic regression on the test set (2015-2024). The diagonal is a model that guesses at random. Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2)."}
+# ROC curve and the area under it (AUC), with pROC.
+roc_curve <- roc(response = logistic_test$high_yield,
+                 predictor = test_probabilities, quiet = TRUE)
+test_auc <- as.numeric(auc(roc_curve))
+
+p_roc <- ggroc(roc_curve, color = "darkgoldenrod", linewidth = 1) +
+  geom_abline(slope = 1, intercept = 1, linetype = "dashed") +
+  labs(title = paste0("ROC curve, logistic regression, test set (AUC = ",
+                      round(test_auc, 3), ")"),
+       x = "Specificity", y = "Sensitivity",
+       caption = "Sources: PSA OpenSTAT (D1, D5); NASA POWER (D2)")
+p_roc
+ggsave(here("figures", "f1_roc_curve.png"), p_roc, width = 8, height = 5, dpi = 150)
+```
+
+```{r f-validation}
+# D4 check: the same model (fitted on 2015-2024) on 2010-2014.
+validation_logistic <- validation_model_data |>
+  left_join(national_yield, by = c("croptype", "year")) |>
+  mutate(high_yield = if_else(yield_t_ha > national_yield_t_ha, 1, 0))
+validation_probabilities <- predict(logistic_model, newdata = validation_logistic,
+                                    type = "response")
+validation_classes <- if_else(validation_probabilities > threshold, 1, 0)
+validation_cm <- confusionMatrix(factor(validation_classes, levels = c(0, 1)),
+                                 factor(validation_logistic$high_yield, levels = c(0, 1)),
+                                 positive = "1")
+validation_auc <- as.numeric(auc(roc(response = validation_logistic$high_yield,
+                                     predictor = validation_probabilities,
+                                     quiet = TRUE)))
+
+# Precision is called "Pos Pred Value" in caret.
+logistic_metrics <- tibble(
+  data_set = c("Test set (2015-2024)", "D4 validation (2010-2014)"),
+  rows = c(nrow(logistic_test), nrow(validation_logistic)),
+  accuracy = c(logistic_cm$overall[["Accuracy"]], validation_cm$overall[["Accuracy"]]),
+  sensitivity = c(logistic_cm$byClass[["Sensitivity"]], validation_cm$byClass[["Sensitivity"]]),
+  specificity = c(logistic_cm$byClass[["Specificity"]], validation_cm$byClass[["Specificity"]]),
+  precision = c(logistic_cm$byClass[["Pos Pred Value"]], validation_cm$byClass[["Pos Pred Value"]]),
+  auc = c(test_auc, validation_auc)
+)
+kable(logistic_metrics, digits = 3,
+      col.names = c("Data", "Rows", "Accuracy", "Sensitivity", "Specificity",
+                    "Precision", "AUC"),
+      caption = paste("Classification results at the", threshold, "threshold"))
+```
+
+On the test set: accuracy = `r sprintf("%.3f", logistic_metrics$accuracy[1])`, sensitivity = `r sprintf("%.3f", logistic_metrics$sensitivity[1])`, specificity = `r sprintf("%.3f", logistic_metrics$specificity[1])`, precision = `r sprintf("%.3f", logistic_metrics$precision[1])`, AUC = `r sprintf("%.3f", test_auc)`. There are `r logistic_cm$table["0", "1"]` false negatives (above the national yield but predicted 0) and `r logistic_cm$table["1", "0"]` false positives (predicted 1 but not above). On D4: accuracy = `r sprintf("%.3f", logistic_metrics$accuracy[2])`, AUC = `r sprintf("%.3f", validation_auc)`.
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the accuracy, sensitivity, specificity and precision mean here; which error (a false positive or a false negative) is more costly in corn production and why; why the 0.5 threshold is used; what the ROC curve and AUC add; and whether the model holds on D4.]**
+:::
 
 # Part G. ANCOVA
 
-To be completed in Phase 3.
+The outcome is yellow corn yield (t/ha), the grouping factor is island group (Luzon, Visayas, Mindanao), and the covariate is checked first.
+
+## Homogeneity of regression slopes
+
+```{r g-data}
+# Yellow corn rows of the model data, so that croptype does not mix into the
+# island group comparison.
+ancova_data <- model_data |> filter(croptype == "Yellow Corn")
+```
+
+```{r g-slopes-check}
+# In lm(Y ~ group * covariate), the group x covariate interaction should not
+# be significant. Two covariates are checked: urea fertilizer use (the
+# strongest predictor in Part D) and annual rainfall (from D2).
+slopes_urea <- lm(yield_t_ha ~ island_group * fert_urea, data = ancova_data)
+slopes_rain <- lm(yield_t_ha ~ island_group * rain_100mm, data = ancova_data)
+slopes_urea_anova <- Anova(slopes_urea, type = 2)
+slopes_rain_anova <- Anova(slopes_rain, type = 2)
+
+slopes_check <- tibble(
+  covariate = c("fert_urea (urea fertilizer use)", "rain_100mm (annual rainfall, 100 mm)"),
+  interaction = c("island_group:fert_urea", "island_group:rain_100mm"),
+  f_value = c(slopes_urea_anova["island_group:fert_urea", "F value"],
+              slopes_rain_anova["island_group:rain_100mm", "F value"]),
+  df = c(slopes_urea_anova["island_group:fert_urea", "Df"],
+         slopes_rain_anova["island_group:rain_100mm", "Df"]),
+  p_value = c(slopes_urea_anova["island_group:fert_urea", "Pr(>F)"],
+              slopes_rain_anova["island_group:rain_100mm", "Pr(>F)"])
+) |>
+  mutate(slopes_equal = if_else(p_value >= alpha, "Yes", "No"))
+
+slopes_check |>
+  mutate(p_value = p_value_text(p_value)) |>
+  kable(digits = 3,
+        col.names = c("Covariate", "Interaction term", "F", "df", "p-value",
+                      "Slopes equal at α = 0.05?"),
+        caption = "Homogeneity of regression slopes, yellow corn, car::Anova(type = 2)")
+```
+
+```{r g-slopes-plot, fig.cap = "Figure G1. Yellow corn yield (t/ha) against each candidate covariate, with a separate straight line for each island group, 2015-2024. Parallel lines mean equal slopes. Sources: PSA OpenSTAT (D1, D5), NASA POWER (D2).", fig.height = 5}
+# Long format: one row per observation and covariate, so both covariates can
+# be shown side by side with facet_wrap().
+slopes_long <- ancova_data |>
+  select(island_group, yield_t_ha, fert_urea, rain_100mm) |>
+  pivot_longer(c(fert_urea, rain_100mm), names_to = "covariate", values_to = "value") |>
+  mutate(covariate = if_else(covariate == "fert_urea",
+                             "Urea fertilizer use (unit not stated)",
+                             "Annual rainfall (hundreds of mm)"))
+
+p_slopes <- ggplot(slopes_long, aes(x = value, y = yield_t_ha, color = island_group)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE) +
+  facet_wrap(~ covariate, scales = "free_x") +
+  labs(title = "Yellow corn yield against each covariate, by island group, 2015-2024",
+       x = "Covariate value", y = "Yellow corn yield (t/ha)", color = "Island group",
+       caption = "Sources: PSA OpenSTAT, yield (D1) and fertilizer (D5); NASA POWER, rainfall (D2)")
+p_slopes
+ggsave(here("figures", "g1_slopes_check.png"), p_slopes, width = 8, height = 5, dpi = 150)
+```
+
+The ANCOVA below uses rainfall (`rain_100mm`) as the covariate (see the slopes check above).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the slopes check means, and why the ANCOVA uses rainfall instead of urea. Key numbers: interaction `r p_value_sentence(slopes_check$p_value[1])` for urea and `r p_value_sentence(slopes_check$p_value[2])` for rainfall.]**
+:::
+
+## ANCOVA model
+
+```{r g-ancova}
+# The ANCOVA: covariate first, then the group. stopifnot() stops the knit if
+# the rainfall slopes check above ever fails.
+stopifnot(slopes_check$p_value[2] >= alpha)
+ancova_model <- lm(yield_t_ha ~ rain_100mm + island_group, data = ancova_data)
+ancova_table <- as.data.frame(Anova(ancova_model, type = 2)) |>
+  rownames_to_column("term")
+a <- coef(ancova_model)
+
+ancova_table |>
+  mutate(`Pr(>F)` = p_value_text(`Pr(>F)`)) |>
+  kable(digits = 3,
+        col.names = c("Term", "Sum of squares", "df", "F", "p-value"),
+        caption = paste0("ANCOVA, lm(yield_t_ha ~ rain_100mm + island_group), car::Anova(type = 2); yellow corn, n = ",
+                         nrow(ancova_data)))
+```
+
+## Adjusted and raw means
+
+```{r g-means}
+# Adjusted (estimated marginal) means: the mean yield of each island group
+# at the same rainfall, the mean rainfall of all yellow corn rows.
+adjusted_means <- emmeans(ancova_model, "island_group")
+adjusted_means_table <- as.data.frame(adjusted_means)
+
+# Raw means: plain group means, without adjusting for rainfall.
+raw_means <- ancova_data |>
+  group_by(island_group) |>
+  summarise(n = n(), mean_rain_mm = mean(rain_mm), raw_mean = mean(yield_t_ha))
+
+means_comparison <- raw_means |>
+  left_join(select(adjusted_means_table, island_group, adjusted_mean = emmean,
+                   lower = lower.CL, upper = upper.CL),
+            by = "island_group") |>
+  mutate(difference = adjusted_mean - raw_mean)
+
+kable(means_comparison, digits = 3, format.args = list(big.mark = ","),
+      col.names = c("Island group", "n", "Mean rainfall (mm)", "Raw mean (t/ha)",
+                    "Adjusted mean (t/ha)", "95% CI, lower", "95% CI, upper",
+                    "Adjusted - raw (t/ha)"),
+      caption = "Raw and adjusted mean yellow corn yield by island group (emmeans)")
+
+# Pairwise comparisons of the adjusted means (Tukey-adjusted p-values).
+as.data.frame(pairs(adjusted_means)) |>
+  mutate(p.value = p_value_text(p.value)) |>
+  kable(digits = 3,
+        col.names = c("Comparison", "Difference (t/ha)", "SE", "df", "t", "p-value"),
+        caption = "Pairwise comparisons of the adjusted means")
+```
+
+The model in the guide's form, and the fitted version, where $\hat{\mu}_i = \hat{\mu} + \hat{\tau}_i$ is the adjusted mean of island group $i$ in the table above and rainfall is in hundreds of mm:
+
+$$
+Y_{ij} = \mu + \tau_i + \beta\,(X_{ij} - \bar{X}) + \varepsilon_{ij}
+$$
+
+$$
+\widehat{\text{yield}}_{ij} = \hat{\mu}_i `r signed(a[["rain_100mm"]], 4)`\,(\text{Rain}_{100,ij} - `r sprintf("%.2f", mean(ancova_data$rain_100mm))`), \qquad \hat{\mu}_{\text{Luzon}} = `r sprintf("%.3f", means_comparison$adjusted_mean[1])`,\; \hat{\mu}_{\text{Visayas}} = `r sprintf("%.3f", means_comparison$adjusted_mean[2])`,\; \hat{\mu}_{\text{Mindanao}} = `r sprintf("%.3f", means_comparison$adjusted_mean[3])`
+$$
+
+::: {.group-to-write}
+**[GROUP TO WRITE: how the conclusion about island groups changes, or does not change, once rainfall is controlled for. Key numbers: rainfall `r p_value_sentence(ancova_table[["Pr(>F)"]][1])`; island group `r p_value_sentence(ancova_table[["Pr(>F)"]][2])`; raw means `r sprintf("%.3f", means_comparison$raw_mean[1])`, `r sprintf("%.3f", means_comparison$raw_mean[2])` and `r sprintf("%.3f", means_comparison$raw_mean[3])` t/ha against adjusted means `r sprintf("%.3f", means_comparison$adjusted_mean[1])`, `r sprintf("%.3f", means_comparison$adjusted_mean[2])` and `r sprintf("%.3f", means_comparison$adjusted_mean[3])` t/ha (Luzon, Visayas, Mindanao); rainfall slope `r sprintf("%.4f", a[["rain_100mm"]])` t/ha per 100 mm.]**
+:::
 
 # Part H. Time-Series Forecasting
 
-To be completed in Phase 3.
+The series is D3: the monthly national farmgate price of yellow corngrain (PHP/kg), January 2010 to December 2025.
+
+## The series and its decomposition
+
+```{r h-time-series, fig.cap = "Figure H1. Monthly farmgate price of yellow corngrain (PHP/kg) as a ts object, January 2010 to December 2025. Source: PSA OpenSTAT (D3)."}
+# A ts object: monthly data (frequency = 12) starting in January 2010.
+price_ts <- ts(price_monthly |> arrange(date) |> pull(price_php_kg),
+               start = c(2010, 1), frequency = 12)
+
+p_ts <- autoplot(price_ts, color = "darkgoldenrod") +
+  labs(title = "Monthly farmgate price of yellow corn, Philippines, 2010-2025",
+       x = "Year", y = "Farmgate price (PHP/kg)",
+       caption = "Source: PSA OpenSTAT, Farm Price Survey, table 2M4AFN01 (D3)")
+p_ts
+ggsave(here("figures", "h1_price_series.png"), p_ts, width = 8, height = 5, dpi = 150)
+```
+
+```{r h-decomposition, fig.cap = "Figure H2. Classical additive decomposition of the monthly farmgate price (PHP/kg) into trend, seasonal and random parts, 2010-2025. Source: PSA OpenSTAT (D3).", fig.height = 7}
+# decompose(): price = trend + seasonal + random (additive). The trend is a
+# 12-month moving average, so it is missing for the first and last 6 months.
+price_decomposition <- decompose(price_ts)
+
+p_decomposition <- autoplot(price_decomposition) +
+  labs(title = "Decomposition of the monthly farmgate price of yellow corn, 2010-2025",
+       x = "Year",
+       caption = "Source: PSA OpenSTAT, Farm Price Survey (D3). All panels in PHP/kg.")
+p_decomposition
+ggsave(here("figures", "h2_price_decomposition.png"), p_decomposition,
+       width = 8, height = 7, dpi = 150)
+
+# The seasonal effect of each month (the same every year), in PHP/kg.
+seasonal_effects <- tibble(month = month.name,
+                           seasonal_effect = price_decomposition$figure)
+kable(seasonal_effects, digits = 3,
+      col.names = c("Month", "Seasonal effect (PHP/kg)"),
+      caption = "Seasonal effect of each month in the additive decomposition")
+
+# Numbers for the description below. The trend is matched to its month and
+# the missing months at both ends are dropped.
+trend_table <- tibble(month = price_monthly |> arrange(date) |> pull(date),
+                      trend = as.numeric(price_decomposition$trend)) |>
+  filter(!is.na(trend))
+trend_first <- trend_table |> slice_head(n = 1)
+trend_last <- trend_table |> slice_tail(n = 1)
+highest_month <- seasonal_effects |> slice_max(seasonal_effect, n = 1)
+lowest_month <- seasonal_effects |> slice_min(seasonal_effect, n = 1)
+random_sd <- sd(price_decomposition$random, na.rm = TRUE)
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: describe the trend, the seasonal pattern and the random part. Key numbers: the trend goes from `r sprintf("%.2f", trend_first$trend)` PHP/kg in `r format(trend_first$month, "%B %Y")` to `r sprintf("%.2f", trend_last$trend)` PHP/kg in `r format(trend_last$month, "%B %Y")`; the seasonal effect is highest in `r highest_month$month` (`r sprintf("%+.3f", highest_month$seasonal_effect)` PHP/kg) and lowest in `r lowest_month$month` (`r sprintf("%+.3f", lowest_month$seasonal_effect)` PHP/kg); the random part has a standard deviation of `r sprintf("%.3f", random_sd)` PHP/kg.]**
+:::
+
+## Training and test periods
+
+```{r h-split}
+# The last 12 months (2025) are the test set; the models are fitted on
+# January 2010 to December 2024.
+price_train <- window(price_ts, end = c(2024, 12))
+price_test <- window(price_ts, start = c(2025, 1))
+
+tibble(set = c("Training set", "Test set"),
+       months = c(length(price_train), length(price_test)),
+       from = c("January 2010", "January 2025"),
+       to = c("December 2024", "December 2025")) |>
+  kable(col.names = c("Set", "Months", "From", "To"),
+        caption = "Training and test periods of the price series")
+```
+
+## Three models
+
+```{r h-models}
+# 1. Baseline: seasonal naive. Each month's forecast is the price in the same
+#    month one year earlier.
+forecast_snaive <- snaive(price_train, h = 12)
+# 2. Exponential smoothing: ets() chooses the error, trend and seasonal type.
+fit_ets <- ets(price_train)
+forecast_ets <- forecast(fit_ets, h = 12)
+# 3. ARIMA: auto.arima() chooses the orders.
+fit_arima <- auto.arima(price_train)
+forecast_arima <- forecast(fit_arima, h = 12)
+
+# accuracy() compares each forecast with the actual 2025 prices. The "Test
+# set" row holds the errors on the 12 test months.
+model_accuracy <- tibble(
+  model = c("Seasonal naive", "ETS", "ARIMA"),
+  specification = c(forecast_snaive$method, forecast_ets$method, forecast_arima$method),
+  rmse = c(accuracy(forecast_snaive, price_test)["Test set", "RMSE"],
+           accuracy(forecast_ets, price_test)["Test set", "RMSE"],
+           accuracy(forecast_arima, price_test)["Test set", "RMSE"]),
+  mape = c(accuracy(forecast_snaive, price_test)["Test set", "MAPE"],
+           accuracy(forecast_ets, price_test)["Test set", "MAPE"],
+           accuracy(forecast_arima, price_test)["Test set", "MAPE"])
+)
+kable(model_accuracy, digits = 3,
+      col.names = c("Model", "Specification", "RMSE (PHP/kg)", "MAPE (%)"),
+      caption = "Forecast accuracy on the test set (January to December 2025)")
+
+# The best model is the one with the lowest test-set RMSE.
+best_model_name <- model_accuracy$model[which.min(model_accuracy$rmse)]
+```
+
+```{r h-test-forecasts, fig.cap = "Figure H3. Forecasts of the three models for January to December 2025 (fitted on 2010-2024) against the actual farmgate price (black), PHP/kg. Source: PSA OpenSTAT (D3)."}
+# window() keeps 2022-2025, so the test months are easy to see.
+p_test_forecasts <- autoplot(window(price_ts, start = c(2022, 1))) +
+  autolayer(forecast_snaive$mean, series = "Seasonal naive") +
+  autolayer(forecast_ets$mean, series = "ETS") +
+  autolayer(forecast_arima$mean, series = "ARIMA") +
+  labs(title = "Test-period forecasts against the actual price, 2025",
+       x = "Year", y = "Farmgate price (PHP/kg)", color = "Forecast",
+       caption = "Source: PSA OpenSTAT, Farm Price Survey (D3)")
+p_test_forecasts
+ggsave(here("figures", "h3_test_forecasts.png"), p_test_forecasts,
+       width = 8, height = 5, dpi = 150)
+```
+
+The model with the lowest test-set RMSE is **`r best_model_name`** (`r model_accuracy$specification[model_accuracy$model == best_model_name]`), with RMSE = `r sprintf("%.3f", min(model_accuracy$rmse))` PHP/kg. The model with the lowest MAPE is `r model_accuracy$model[which.min(model_accuracy$mape)]` (MAPE = `r sprintf("%.2f", min(model_accuracy$mape))`%).
+
+::: {.group-to-write}
+**[GROUP TO WRITE: which model you choose and why, using the RMSE and MAPE in the table.]**
+:::
+
+## Residuals of the best model
+
+```{r h-residuals, fig.cap = "Figure H4. Residual checks of the best model, fitted on 2010-2024: residuals over time, their autocorrelation (ACF) and their histogram. Source: PSA OpenSTAT (D3).", results = "hide"}
+# The rest of Part H uses the ARIMA model, which has the lowest test-set
+# RMSE in the table above. stopifnot() stops the knit if that ever changes.
+stopifnot(best_model_name == "ARIMA")
+
+# checkresiduals() draws the residual plots and runs the Ljung-Box test,
+# whose H0 is "the residuals are not autocorrelated" (white noise).
+# results = "hide" hides its console printout; the table below shows it.
+ljung_box <- checkresiduals(fit_arima)
+
+# The same plots, saved as a PNG file in figures/. test = FALSE draws only
+# the plots, because the Ljung-Box test was already run above.
+png(here("figures", "h4_arima_residuals.png"), width = 1600, height = 1000,
+    res = 150)
+checkresiduals(fit_arima, test = FALSE)
+invisible(dev.off())
+```
+
+```{r h-ljung-box}
+tibble(test = ljung_box$method,
+       statistic = ljung_box$statistic,
+       df = ljung_box$parameter,
+       p_value = p_value_text(ljung_box$p.value)) |>
+  kable(digits = 3,
+        col.names = c("Test", "Q*", "df", "p-value"),
+        caption = paste("Ljung-Box test on the residuals of", forecast_arima$method))
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the residual plots and the Ljung-Box test say about the best model. Key numbers: Q* = `r sprintf("%.2f", ljung_box$statistic)`, df = `r ljung_box$parameter`, `r p_value_sentence(ljung_box$p.value)`.]**
+:::
+
+## 12-month forecast
+
+```{r h-final-forecast, fig.cap = "Figure H5. Forecast of the monthly farmgate price of yellow corngrain (PHP/kg) for January to December 2026, with 80% (darker) and 95% (lighter) prediction intervals. The model is refitted on the full series, 2010-2025. Source: PSA OpenSTAT (D3)."}
+# Refit the best model on the full series (January 2010 to December 2025).
+# arimaorder() gives the orders auto.arima() chose on the training data, and
+# Arima() estimates that same model again on all the months.
+final_ts_model <- Arima(price_ts, order = arimaorder(fit_arima)[1:3],
+                        seasonal = arimaorder(fit_arima)[4:6])
+final_forecast <- forecast(final_ts_model, h = 12, level = c(80, 95))
+
+p_forecast <- autoplot(final_forecast) +
+  labs(title = paste("Farmgate price of yellow corn: 12-month forecast,", final_forecast$method),
+       x = "Year", y = "Farmgate price (PHP/kg)",
+       caption = "Source: PSA OpenSTAT, Farm Price Survey (D3); model fitted on January 2010 to December 2025")
+p_forecast
+ggsave(here("figures", "h5_price_forecast_2026.png"), p_forecast,
+       width = 8, height = 5, dpi = 150)
+```
+
+```{r h-forecast-table}
+# The 12 forecast months: the month after the last month of data, and the
+# 11 after it.
+forecast_months <- seq(max(price_monthly$date), by = "month", length.out = 13)[-1]
+
+forecast_table <- tibble(
+  month = forecast_months,
+  forecast = as.numeric(final_forecast$mean),
+  lower_80 = as.numeric(final_forecast$lower[, "80%"]),
+  upper_80 = as.numeric(final_forecast$upper[, "80%"]),
+  lower_95 = as.numeric(final_forecast$lower[, "95%"]),
+  upper_95 = as.numeric(final_forecast$upper[, "95%"])
+) |>
+  mutate(width_95 = upper_95 - lower_95)
+
+forecast_table |>
+  mutate(month = format(month, "%B %Y")) |>
+  kable(digits = 2,
+        col.names = c("Month", "Forecast (PHP/kg)", "80% lower", "80% upper",
+                      "95% lower", "95% upper", "Width of the 95% interval"),
+        caption = paste("12-month forecast of the farmgate price,", final_forecast$method))
+```
+
+::: {.group-to-write}
+**[GROUP TO WRITE: what the forecast means for the decision-maker, including the width of the uncertainty band. Key numbers: `r sprintf("%.2f", forecast_table$forecast[1])` PHP/kg in `r format(forecast_table$month[1], "%B %Y")` (95% interval `r sprintf("%.2f", forecast_table$lower_95[1])` to `r sprintf("%.2f", forecast_table$upper_95[1])`, width `r sprintf("%.2f", forecast_table$width_95[1])`) and `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg in `r format(forecast_table$month[12], "%B %Y")` (95% interval `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])`, width `r sprintf("%.2f", forecast_table$width_95[12])`); the last observed price was `r sprintf("%.2f", price_last)` PHP/kg in `r format(max(price_monthly$date), "%B %Y")`.]**
+:::
 
 # Part I. Recommendations and Limitations
 
-To be completed in Phase 3.
+## Summary of the results
+
+```{r i-summary-table}
+# One row per analysis: the method and its key result with numbers, all
+# computed above. paste0() joins the text and the rounded numbers.
+results_summary <- tribble(
+  ~part, ~method, ~key_result,
+  "B", "Descriptive statistics and charts",
+  paste0("Median yield ", sprintf("%.2f", med_white), " t/ha (white corn) and ",
+         sprintf("%.2f", med_yellow), " t/ha (yellow corn), 2015-2024"),
+  "C, test 1", "Welch t-test (and Wilcoxon rank-sum test)",
+  paste0("Mean yield ", sprintf("%.2f", c1_welch$estimate[1]), " vs ",
+         sprintf("%.2f", c1_welch$estimate[2]), " t/ha; ",
+         p_value_sentence(c1_welch$p.value), "; Cohen's d = ",
+         sprintf("%.2f", c1_cohens_d$Cohens_d)),
+  "C, test 2", "One-way ANOVA and Tukey HSD (and Kruskal-Wallis test)",
+  paste0("Mean yellow corn yield ", sprintf("%.2f", c2_group_means$mean_yield[1]), " (Luzon), ",
+         sprintf("%.2f", c2_group_means$mean_yield[2]), " (Visayas), ",
+         sprintf("%.2f", c2_group_means$mean_yield[3]), " (Mindanao) t/ha; ",
+         p_value_sentence(c2_results$p_value[1]), "; eta squared = ",
+         sprintf("%.3f", c2_results$effect_size[1])),
+  "C, test 3", "Pearson correlation (and Spearman)",
+  paste0("Rainfall and yield: r = ", sprintf("%.3f", c3_results$estimate[1]), " (white, ",
+         p_value_sentence(c3_results$p_value[1]), "), r = ",
+         sprintf("%.3f", c3_results$estimate[3]), " (yellow, ",
+         p_value_sentence(c3_results$p_value[3]), ")"),
+  "D", "Multiple linear regression",
+  paste0("Adjusted R² = ", sprintf("%.3f", final_summary$adj.r.squared),
+         "; urea ", sprintf("%+.3f", b[["fert_urea"]]), " t/ha per unit; test RMSE = ",
+         sprintf("%.3f", test_rmse), " t/ha; D4 RMSE = ", sprintf("%.3f", validation_rmse), " t/ha"),
+  "E", "Regression diagnostics",
+  paste0("Shapiro-Wilk ", p_value_sentence(e_shapiro$p.value),
+         "; Breusch-Pagan ", p_value_sentence(e_bp$p.value),
+         "; largest GVIF = ", sprintf("%.2f", largest_vif),
+         "; ", n_influential, " rows with Cook's D above 4/n"),
+  "F", "Logistic regression",
+  paste0("Urea OR = ", sprintf("%.3f", odds_ratios["fert_urea", "OR"]),
+         "; test accuracy = ", sprintf("%.3f", logistic_metrics$accuracy[1]),
+         ", sensitivity = ", sprintf("%.3f", logistic_metrics$sensitivity[1]),
+         ", specificity = ", sprintf("%.3f", logistic_metrics$specificity[1]),
+         ", AUC = ", sprintf("%.3f", test_auc)),
+  "G", "ANCOVA (covariate: rainfall)",
+  paste0("Adjusted means ", sprintf("%.2f", means_comparison$adjusted_mean[1]), " (Luzon), ",
+         sprintf("%.2f", means_comparison$adjusted_mean[2]), " (Visayas), ",
+         sprintf("%.2f", means_comparison$adjusted_mean[3]), " (Mindanao) t/ha; island group ",
+         p_value_sentence(ancova_table[["Pr(>F)"]][2])),
+  "H", paste("Time-series forecast,", final_forecast$method),
+  paste0("Test RMSE = ", sprintf("%.3f", min(model_accuracy$rmse)), " PHP/kg; forecast for ",
+         format(forecast_table$month[12], "%B %Y"), ": ",
+         sprintf("%.2f", forecast_table$forecast[12]), " PHP/kg (95% interval ",
+         sprintf("%.2f", forecast_table$lower_95[12]), " to ",
+         sprintf("%.2f", forecast_table$upper_95[12]), ")")
+) |>
+  mutate(research_question = "[GROUP TO WRITE: which research question]",
+         .before = method) |>
+  mutate(what_it_means = "[GROUP TO WRITE: what it means]")
+
+kable(results_summary,
+      col.names = c("Part", "Research question", "Method", "Key result", "What it means"),
+      caption = "Summary of the results")
+```
+
+## Recommendations
+
+::: {.group-to-write}
+**[GROUP TO WRITE: 3 to 5 recommendations for the decision-maker. Each one must point to a specific result from Parts B to H, for example a figure or a table, and its number from the summary table above.]**
+:::
+
+## Limitations
+
+::: {.group-to-write}
+**[GROUP TO WRITE: the limitations: data quality, the sample, causation vs. correlation, and forecast uncertainty. Facts you can use: the weather is measured at each province's capital; fertilizer use is a regional figure and its unit is not stated by PSA; the same provinces appear in every year and in both croptypes, so the rows are not fully independent; the 95% forecast interval is `r sprintf("%.2f", forecast_table$width_95[12])` PHP/kg wide by `r format(forecast_table$month[12], "%B %Y")`.]**
+:::
+
+## Future work
+
+::: {.group-to-write}
+**[GROUP TO WRITE: one or two ideas for future work, for example more data or another model.]**
+:::
+
+```{r i-save-results}
+# Results for the dashboard (dashboard.Rmd) and the What if page (whatif.Rmd),
+# saved in data/processed/ so that they read the results instead of fitting
+# the models again.
+# clean_names() gives the columns simple names (for example "Pr(>|t|)"
+# becomes pr_t and "2.5 %" becomes x2_5_percent).
+write_csv(regression_metrics, here("data", "processed", "results_regression_metrics.csv"))
+write_csv(clean_names(final_coefficients),
+          here("data", "processed", "results_regression_coefficients.csv"))
+write_csv(clean_names(odds_ratio_table),
+          here("data", "processed", "results_logistic_odds_ratios.csv"))
+write_csv(logistic_metrics, here("data", "processed", "results_logistic_metrics.csv"))
+write_csv(confusion_long, here("data", "processed", "results_logistic_confusion_matrix.csv"))
+write_csv(model_accuracy, here("data", "processed", "results_forecast_accuracy.csv"))
+write_csv(forecast_table, here("data", "processed", "results_price_forecast.csv"))
+write_csv(select(results_summary, part, method, key_result),
+          here("data", "processed", "results_summary.csv"))
+
+# The most important predictors: caret::varImp() gives the absolute t value
+# (regression) or z value (logistic) of each term; larger means stronger
+# evidence of an effect.
+predictor_labels <- tibble(
+  term = c("croptypeYellow Corn", "rain_100mm", "temp_c", "fert_urea",
+           "island_groupVisayas", "island_groupMindanao"),
+  label = c("Yellow corn (vs white corn)", "Rainfall (per 100 mm)",
+            "Temperature (per °C)", "Urea fertilizer use (per unit)",
+            "Visayas (vs Luzon)", "Mindanao (vs Luzon)")
+)
+important_predictors <- bind_rows(
+  varImp(final_model) |>
+    rownames_to_column("term") |>
+    mutate(model = "Regression: yield (t/ha)", estimate = b[term]),
+  varImp(logistic_model) |>
+    rownames_to_column("term") |>
+    mutate(model = "Logistic: above the national yield", estimate = g[term])
+) |>
+  left_join(predictor_labels, by = "term") |>
+  select(model, term, label, estimate, importance = Overall) |>
+  arrange(model, desc(importance))
+write_csv(important_predictors, here("data", "processed", "results_important_predictors.csv"))
+
+# The two models themselves, for the What if page. saveRDS() saves an R
+# object to a file; readRDS() reads it back.
+saveRDS(final_model, here("data", "processed", "model_regression.rds"))
+saveRDS(logistic_model, here("data", "processed", "model_logistic.rds"))
+```
 
 # References
 
@@ -604,7 +2040,10 @@ PSA data are used under the Creative Commons Attribution 4.0 International licen
 
 ```{r references-packages, results = "asis"}
 # citation() gives each package's reference; format() turns it into text.
-packages_cited <- c("base", "tidyverse", "janitor", "knitr", "rmarkdown", "here")
+packages_cited <- c("base", "tidyverse", "janitor", "knitr", "rmarkdown", "here",
+                    "scales", "car", "lmtest", "sandwich", "effectsize", "emmeans",
+                    "caret", "pROC", "forecast", "flexdashboard", "plotly", "DT",
+                    "shiny")
 for (package in packages_cited) {
   cat("- ", format(citation(package), style = "text")[1], "\n", sep = "")
 }

@@ -24,9 +24,11 @@ pc25-m3-group-M2STZ/
 ├── report.html                   # the knitted report
 ├── dashboard.Rmd                 # the executive dashboard (knit it to make dashboard.html)
 ├── dashboard.html                # the knitted dashboard
+├── index.html                    # a copy of dashboard.html, the page the Vercel deployment shows
+├── whatif.Rmd                    # the "What if" page, a Shiny app (open it and click Run Document)
 ├── data/
 │   ├── raw/                      # original downloads, never edited
-│   ├── processed/                # cleaned and joined tables, made by scripts/01_cleaning.R
+│   ├── processed/                # cleaned tables (scripts/01_cleaning.R) and model results (report.Rmd)
 │   ├── data_inventory.csv        # one row per dataset: source, link, date, size, key, license
 │   └── data_dictionary.csv       # every variable: type, unit, description, source
 ├── scripts/
@@ -44,15 +46,33 @@ pc25-m3-group-M2STZ/
 
    ```r
    install.packages(c("tidyverse", "janitor", "knitr", "rmarkdown", "car", "lmtest",
-                      "effectsize", "emmeans", "caret", "pROC", "forecast",
-                      "flexdashboard", "plotly", "DT", "here", "sf", "nasapower"))
+                      "sandwich", "effectsize", "emmeans", "caret", "pROC", "forecast",
+                      "flexdashboard", "plotly", "DT", "here", "shiny", "sf", "nasapower"))
    ```
 
 4. Only if `data/raw/d2_nasa_power_monthly_2010_2024.csv` is missing: open `scripts/00_download_nasa_power.R` and click **Source**. It needs internet and takes about 5 minutes.
-5. Open `report.Rmd` and click **Knit**. Knitting runs `scripts/01_cleaning.R` step by step, saves the cleaned tables in `data/processed/` and the charts in `figures/`, and creates `report.html`.
-6. Then open `dashboard.Rmd` and click **Knit**. It reads the tables in `data/processed/` and creates `dashboard.html`. Knit the report first, so those tables exist.
+5. Open `report.Rmd` and click **Knit**. Knitting runs `scripts/01_cleaning.R` step by step, fits the models of Parts C to H, saves the cleaned tables and the model results in `data/processed/` and the charts in `figures/`, and creates `report.html`. It takes about a minute.
+6. Then open `dashboard.Rmd` and click **Knit**. It reads the tables and results in `data/processed/` and creates `dashboard.html`. Knit the report first, so those files exist. For the Vercel deployment, copy `dashboard.html` to `index.html` after each knit, so the deployed page shows the new version.
+7. For the "What if" page, open `whatif.Rmd` and click **Run Document** (where the Knit button usually is). It opens in a window or your browser and stays live while RStudio runs it; close the window to stop it. It reads the two models that the report saved in `data/processed/`.
 
 To run only the cleaning, type `source("scripts/01_cleaning.R")` in the Console.
+
+### Results files
+
+Knitting `report.Rmd` saves these files in `data/processed/` for the dashboard and the What if page:
+
+| File | What it holds |
+|---|---|
+| `results_regression_coefficients.csv` | Coefficients of the final linear regression (Part D) |
+| `results_regression_metrics.csv` | RMSE and MAE on the training set, the test set and D4 (Part D) |
+| `results_logistic_odds_ratios.csv` | Odds ratios with 95% confidence intervals (Part F) |
+| `results_logistic_metrics.csv` | Accuracy, sensitivity, specificity, precision and AUC on the test set and D4 (Part F) |
+| `results_logistic_confusion_matrix.csv` | Confusion matrix on the test set (Part F) |
+| `results_important_predictors.csv` | Absolute t or z value of each predictor in both models |
+| `results_forecast_accuracy.csv` | RMSE and MAPE of the three forecasting models on 2025 (Part H) |
+| `results_price_forecast.csv` | The 12-month price forecast with 80% and 95% intervals (Part H) |
+| `results_summary.csv` | The Part I summary of the results |
+| `model_regression.rds`, `model_logistic.rds` | The two fitted models, saved with `saveRDS()` for the What if page |
 
 ## Datasets
 

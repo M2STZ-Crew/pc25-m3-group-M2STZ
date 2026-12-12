@@ -1,0 +1,143 @@
+---
+title: "What if? Corn yield calculator (Group M2STZ)"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+runtime: shiny
+---
+
+```{r setup, include = FALSE}
+# This page is a Shiny app: open it in RStudio and click "Run Document".
+# It does not work as a plain HTML file, because R must run in the
+# background to compute the predictions.
+library(flexdashboard)  # the dashboard layout and valueBox()
+library(shiny)          # sliderInput(), selectInput() and the render functions
+library(tidyverse)      # tibble() and dplyr
+library(here)           # here() builds file paths from the project folder
+
+# The two models that report.Rmd fitted (Parts D and F) and saved with
+# saveRDS(). Knit report.Rmd first. Nothing is refitted here.
+regression_model <- readRDS(here("data", "processed", "model_regression.rds"))
+logistic_model <- readRDS(here("data", "processed", "model_logistic.rds"))
+
+# The training data of the regression model, to set the range and the
+# starting value (the median) of each slider. regression_model$model holds
+# the columns the model was fitted on (the logistic model used the same
+# training rows and predictors).
+training_data <- regression_model$model
+```
+
+```{css whatif-styles, echo = FALSE}
+/* Yellow boxes mark the places where the group writes its own text. */
+.group-to-write {
+  background-color: #fff3cd;
+  border-left: 5px solid #d39e00;
+  padding: 10px 14px;
+}
+```
+
+Inputs {.sidebar}
+-------------------------------------
+
+Choose the values. The sliders only go as far as the lowest and highest values in the data the models were fitted on (2015-2024).
+
+```{r inputs}
+selectInput("croptype", "Croptype",
+            choices = levels(training_data$croptype))
+
+selectInput("island_group", "Island group",
+            choices = levels(training_data$island_group))
+
+# Rainfall in mm per year; the models use it in hundreds of mm.
+sliderInput("rain_mm", "Annual rainfall (mm)",
+            min = floor(min(training_data$rain_100mm)) * 100,
+            max = ceiling(max(training_data$rain_100mm)) * 100,
+            value = round(median(training_data$rain_100mm)) * 100,
+            step = 50)
+
+sliderInput("temp_c", "Mean temperature (°C)",
+            min = floor(min(training_data$temp_c)),
+            max = ceiling(max(training_data$temp_c)),
+            value = round(median(training_data$temp_c), 1),
+            step = 0.1)
+
+sliderInput("fert_urea", "Urea fertilizer use in the region (unit not stated by PSA)",
+            min = floor(min(training_data$fert_urea)),
+            max = ceiling(max(training_data$fert_urea)),
+            value = round(median(training_data$fert_urea), 1),
+            step = 0.1)
+```
+
+```{r new-data}
+# The chosen values as a one-row table with the same columns as the
+# training data, so that predict() can use it. reactive() recomputes it
+# every time an input changes.
+new_values <- reactive({
+  tibble(croptype = factor(input$croptype, levels = levels(training_data$croptype)),
+         island_group = factor(input$island_group, levels = levels(training_data$island_group)),
+         rain_100mm = input$rain_mm / 100,
+         temp_c = input$temp_c,
+         fert_urea = input$fert_urea)
+})
+```
+
+Row
+-------------------------------------
+
+### Predicted yield (t/ha), linear regression (Part D)
+
+```{r predicted-yield}
+renderValueBox({
+  prediction <- predict(regression_model, newdata = new_values())
+  # sprintf("%.2f", x) writes x with exactly 2 decimals.
+  valueBox(sprintf("%.2f", prediction), icon = "fa-seedling")
+})
+```
+
+### 95% prediction interval for one province-year (t/ha)
+
+```{r prediction-interval}
+renderValueBox({
+  # interval = "prediction" gives the range in which 95% of single
+  # province-years with these values are expected to fall.
+  interval <- predict(regression_model, newdata = new_values(),
+                      interval = "prediction", level = 0.95)
+  valueBox(paste(sprintf("%.2f", interval[1, "lwr"]), "to", sprintf("%.2f", interval[1, "upr"])),
+           icon = "fa-arrows-alt-h")
+})
+```
+
+### Chance of a yield above the national yield, logistic regression (Part F)
+
+```{r predicted-probability}
+renderValueBox({
+  # type = "response" gives a probability between 0 and 1.
+  probability <- predict(logistic_model, newdata = new_values(), type = "response")
+  valueBox(paste0(sprintf("%.1f", 100 * probability), "%"), icon = "fa-percent")
+})
+```
+
+Row
+-------------------------------------
+
+### How to read these numbers
+
+::: {.group-to-write}
+**[GROUP TO WRITE: in plain language for the decision-maker, how to read the three boxes above and what they cannot tell.]**
+:::
+
+### The values you chose
+
+```{r chosen-values}
+# digits = 1 shows temperature and urea with 1 decimal; rainfall is a whole
+# number of mm (as.integer()), so it has no decimals.
+renderTable({
+  new_values() |>
+    mutate(rain_mm = as.integer(input$rain_mm)) |>
+    select(croptype, island_group, rain_mm, temp_c, fert_urea) |>
+    rename(Croptype = croptype, `Island group` = island_group,
+           `Rainfall (mm)` = rain_mm, `Temperature (°C)` = temp_c,
+           `Urea fertilizer use` = fert_urea)
+}, digits = 1)
+```

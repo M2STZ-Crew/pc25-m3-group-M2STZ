@@ -1,0 +1,13 @@
+model,term,label,estimate,importance
+Logistic: above the national yield,fert_urea,Urea fertilizer use (per unit),1.0578440524756905,11.914267418700934
+Logistic: above the national yield,croptypeYellow Corn,Yellow corn (vs white corn),-0.8935674668255615,6.0007669139627735
+Logistic: above the national yield,temp_c,Temperature (per °C),-0.1371120844076174,2.927344668031171
+Logistic: above the national yield,island_groupMindanao,Mindanao (vs Luzon),0.332863960436863,1.7223525600869611
+Logistic: above the national yield,island_groupVisayas,Visayas (vs Luzon),0.3840743193782727,1.5734472090360654
+Logistic: above the national yield,rain_100mm,Rainfall (per 100 mm),0.006629053176621539,0.7655750344876504
+Regression: yield (t/ha),croptypeYellow Corn,Yellow corn (vs white corn),1.6890705481677586,32.31264050979041
+Regression: yield (t/ha),fert_urea,Urea fertilizer use (per unit),0.5057497503123511,20.493595792194192
+Regression: yield (t/ha),island_groupMindanao,Mindanao (vs Luzon),0.1467606243747027,1.9854149585245215
+Regression: yield (t/ha),temp_c,Temperature (per °C),-0.032216353915242184,1.84189644785873
+Regression: yield (t/ha),rain_100mm,Rainfall (per 100 mm),0.005236654633587988,1.5990113337540883
+Regression: yield (t/ha),island_groupVisayas,Visayas (vs Luzon),-0.1267800800338919,1.4408446539906765
