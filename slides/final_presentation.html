@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yield Gaps, Inputs and Prices in Philippine Corn Production (Group M2STZ)</title>
+<!--
+  Source of slides/final_presentation.pdf. Every number comes from the knitted
+  report.html (Parts A to I). To make the PDF again: open this file in Chrome
+  or Edge, Print, Save as PDF, Layout Landscape, Margins None, Background
+  graphics on. Each <section> is one 16:9 slide.
+-->
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f2a30; background: #e9ecef; }
+  section {
+    width: 13.333in; height: 7.5in; padding: 0.55in 0.7in 0.5in; position: relative;
+    background: #ffffff; overflow: hidden; page-break-after: always; break-after: page;
+    margin: 0 auto 0.2in;
+  }
+  @media print { body { background: #fff; } section { margin: 0; } }
+  section::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0.16in; background: #c8960c; }
+  h1 { font-size: 34px; margin: 0 0 6px; color: #3d3000; }
+  h2 { font-size: 30px; margin: 0 0 4px; color: #3d3000; }
+  .kicker { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #8a6d00; margin-bottom: 4px; }
+  .takeaway { font-size: 19px; color: #37474f; margin: 0 0 16px; }
+  .cols { display: flex; gap: 0.4in; align-items: flex-start; }
+  .cols > div { flex: 1; }
+  .w40 { flex: 0 0 40% !important; } .w45 { flex: 0 0 45% !important; } .w55 { flex: 0 0 55% !important; } .w60 { flex: 0 0 60% !important; }
+  ul { margin: 0; padding-left: 22px; font-size: 18px; line-height: 1.42; }
+  li { margin-bottom: 7px; }
+  img { max-width: 100%; max-height: 4.9in; display: block; border: 1px solid #e0e0e0; }
+  table { border-collapse: collapse; font-size: 16px; width: 100%; }
+  th, td { border-bottom: 1px solid #d6d6d6; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #fbf3d5; color: #3d3000; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .big { font-size: 40px; font-weight: 700; color: #8a6d00; line-height: 1.05; }
+  .stat { background: #fbf6e3; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .stat .lbl { font-size: 15px; color: #5f5f5f; }
+  .note { font-size: 13.5px; color: #616161; margin-top: 8px; }
+  .presenter { position: absolute; right: 0.7in; bottom: 0.22in; font-size: 13px; color: #8a6d00; }
+  .pageno { position: absolute; left: 0.7in; bottom: 0.22in; font-size: 13px; color: #9e9e9e; }
+  .title-slide { display: flex; flex-direction: column; justify-content: center; }
+  .title-slide h1 { font-size: 46px; line-height: 1.15; }
+  .members td { font-size: 18px; border: none; padding: 3px 14px 3px 0; }
+  .tag { display: inline-block; background: #c8960c; color: #fff; border-radius: 4px; padding: 1px 8px; font-size: 13px; margin-left: 6px; }
+  .flow { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .box { border: 2px solid #c8960c; border-radius: 8px; padding: 10px 12px; font-size: 16px; background: #fffaf0; flex: 1; min-height: 1.25in; }
+  .box b { display: block; color: #3d3000; margin-bottom: 4px; }
+  .arrow { font-size: 26px; color: #8a6d00; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title, members, sector -->
+<section class="title-slide">
+  <div class="kicker">PC25 Milestone 3 · Industry Analytics &amp; Predictive Dashboard</div>
+  <h1>Yield Gaps, Inputs and Prices in<br>Philippine Corn Production</h1>
+  <p class="takeaway">Sector: Agriculture (corn production in the Philippines) · Group M2STZ</p>
+  <table class="members" style="width:auto">
+    <tr><td><b>Marcella, Justine S.</b></td><td>Lead Developer</td></tr>
+    <tr><td><b>Moral, Justine Carlo R.</b></td><td>Technical Writer</td></tr>
+    <tr><td><b>Setenta, Kurt Danielle P.</b></td><td>UI/UX Designer</td></tr>
+    <tr><td><b>Tavera, Rhence Bryan E.</b></td><td>Project Manager</td></tr>
+    <tr><td><b>Zarate, Kurt Russel B.</b></td><td>Data Analyst</td></tr>
+  </table>
+  <p class="note" style="margin-top:18px">Repository: github.com/M2STZ-Crew/pc25-m3-group-M2STZ · Dashboard: pc25-m3-group-m2stz.vercel.app</p>
+  <div class="presenter">Presenter: Tavera</div><div class="pageno">1 / 12</div>
+</section>
+
+<!-- 2. Problem and decision-maker -->
+<section>
+  <div class="kicker">Problem and decision-maker</div>
+  <h2>Where are corn yields low, what goes with higher yields, and where is the price heading?</h2>
+  <div class="cols" style="margin-top:18px">
+    <div>
+      <ul>
+        <li>Yields per hectare differ widely <b>between provinces, croptypes and island groups</b>.</li>
+        <li>Planners have little provincial evidence on how much of this gap goes with <b>fertilizer, rainfall or temperature</b>.</li>
+        <li>Price-related programs need a view of the <b>yellow corn farmgate price in 2026</b>.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="stat"><div class="lbl">Decision-maker</div><div style="font-size:21px;font-weight:600">DA National Corn Program and its regional field offices</div></div>
+      <div class="stat"><div class="lbl">Decision 1</div><div style="font-size:18px">Which island groups and provinces should get yield-improvement support first?</div></div>
+      <div class="stat"><div class="lbl">Decision 2</div><div style="font-size:18px">What yellow corn price range should 2026 budgets plan for?</div></div>
+    </div>
+  </div>
+  <div class="presenter">Presenter: Tavera</div><div class="pageno">2 / 12</div>
+</section>
+
+<!-- 3. Datasets and how they connect -->
+<section>
+  <div class="kicker">Data</div>
+  <h2>Five public datasets, joined by province, region and year</h2>
+  <p class="takeaway">PSA production and area harvested give yield (t/ha). Weather, fertilizer and prices are added around it.</p>
+  <div class="flow">
+    <div class="box"><b>D2a/D2b · NASA POWER + OCHA</b>Monthly rainfall, temperature and humidity at each province capital, 2010-2024</div>
+    <div class="arrow">→</div>
+    <div class="box" style="border-width:3px"><b>D1 · PSA (primary)</b>Corn production and area harvested by province, croptype and semester, 2015-2024 → <b>yield</b></div>
+    <div class="arrow">←</div>
+    <div class="box"><b>D5 · PSA</b>Regional fertilizer application rate, <b>50-kg bags per hectare</b>, 2010-2024</div>
+  </div>
+  <div class="flow" style="margin-top:14px">
+    <div class="box"><b>D4 · PSA (validation)</b>The same production and area tables for 2010-2014. Used to test the models on years they never saw.</div>
+    <div class="box"><b>D3 · PSA (time series)</b>Monthly national farmgate price of yellow corn, Jan 2010 to Dec 2025 (192 months). Used for the forecast.</div>
+  </div>
+  <p class="note">Joins: D1 + D2 by province name and year (left_join, checked with anti_join). D1 + D5 by region and year. Fertilizer unit verified in PSA OpenSTAT metadata (table 2E4ECFU0).</p>
+  <div class="presenter">Presenter: Marcella</div><div class="pageno">3 / 12</div>
+</section>
+
+<!-- 4. Data cleaning -->
+<section>
+  <div class="kicker">Part A · Data cleaning</div>
+  <h2>From 2,180 raw rows to 1,567 province-croptype-years</h2>
+  <div class="cols" style="margin-top:12px">
+    <div class="w55">
+      <table>
+        <tr><th>Step</th><th class="num">Rows after</th></tr>
+        <tr><td>Reshape D1 to long format and join production + area</td><td class="num">2,180</td></tr>
+        <tr><td>Keep provinces and cities (drop region and national totals)</td><td class="num">1,820</td></tr>
+        <tr><td>Remove place-years with no reported data (all "..")</td><td class="num">1,662</td></tr>
+        <tr><td>Merge Maguindanao del Norte + del Sur</td><td class="num">1,660</td></tr>
+        <tr><td>Remove rows with 0 area harvested (yield undefined)</td><td class="num">1,591</td></tr>
+        <tr><td>Keep rows with weather (drops Davao City, Zamboanga City)</td><td class="num">1,567</td></tr>
+        <tr><td>Join D5 fertilizer (14 BARMM rows NA, 2017 and 2021)</td><td class="num">1,567</td></tr>
+      </table>
+    </div>
+    <div>
+      <ul>
+        <li><b>0 duplicates</b> and 0 repeated keys.</li>
+        <li><b>Fertilizer NA kept as NA.</b> PSA reports no BARMM data for 2017 and 2021, so Parts D to G use 1,553 complete rows.</li>
+        <li><b>Outliers kept, not capped.</b> The 4 yield outliers (IQR rule) are real: Bulacan white corn and Nueva Ecija yellow corn are high in every year.</li>
+        <li>Rainfall: monthly mm/day × days, summed to the year.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="presenter">Presenter: Marcella</div><div class="pageno">4 / 12</div>
+</section>
+
+<!-- 5. EDA -->
+<section>
+  <div class="kicker">Part B · Exploratory data analysis</div>
+  <h2>Yellow corn yields almost double white corn, and Luzon leads</h2>
+  <div class="cols" style="margin-top:8px">
+    <div class="w55"><img src="../figures/b2_yield_boxplot_island_group.png" alt="Boxplots of yield by island group and croptype"></div>
+    <div>
+      <div class="stat"><div class="lbl">Median yield, 2015-2024</div><div class="big">3.64 vs 1.94</div><div class="lbl">t/ha, yellow vs white corn</div></div>
+      <ul>
+        <li>Median yellow corn yield: Luzon <b>4.24</b>, Mindanao <b>3.35</b>, Visayas <b>2.47</b> t/ha.</li>
+        <li>Top producers: Isabela (10.9 M t) and Bukidnon (9.1 M t).</li>
+        <li>Yield vs rainfall: r = 0.20 (white), 0.06 (yellow). Yield vs regional urea rate: r = 0.51.</li>
+        <li>Price: 10.03 PHP/kg (Jan 2010) to 15.45 PHP/kg (Dec 2025), peak 18.95 PHP/kg (Feb 2023).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="presenter">Presenter: Setenta</div><div class="pageno">5 / 12</div>
+</section>
+
+<!-- 6. Hypothesis tests -->
+<section>
+  <div class="kicker">Part C · Hypothesis testing (α = 0.05)</div>
+  <h2>Croptypes and island groups differ; rainfall barely matters</h2>
+  <table style="margin-top:14px">
+    <tr><th>Test</th><th>Assumption checks</th><th>Result relied on</th><th>Effect size</th><th>Decision</th></tr>
+    <tr><td><b>1.</b> White vs yellow corn yield</td><td>Normality rejected; n = 804 / 763 (CLT); unequal SDs</td><td>Welch t = −29.40, df = 1282.4, p &lt; 0.001 (Wilcoxon and paired agree)</td><td>Cohen's d = −1.49</td><td>Reject H0: yellow is higher by 1.70 t/ha (95% CI 1.59 to 1.81)</td></tr>
+    <tr><td><b>2.</b> Yellow corn yield by island group</td><td>Normality and equal variance both rejected</td><td>Kruskal-Wallis χ² = 145.16, df = 2, p &lt; 0.001 (ANOVA F = 95.62 agrees)</td><td>ε² = 0.191 (η² = 0.201)</td><td>Reject H0: all three pairs differ (Luzon 4.33 &gt; Mindanao 3.47 &gt; Visayas 2.80 t/ha)</td></tr>
+    <tr><td><b>3.</b> Rainfall vs yield</td><td>Not linear (LOESS hump)</td><td>Spearman: white ρ = 0.23, p &lt; 0.001; yellow ρ = 0.08, p = 0.021</td><td>ρ itself (weak)</td><td>Reject H0, but the links are weak; for yellow corn Pearson p = 0.096</td></tr>
+  </table>
+  <p class="takeaway" style="margin-top:16px">Plan and benchmark the croptypes separately. The Visayas has the largest yellow corn gap. A correlation does not show that rainfall causes yield.</p>
+  <div class="presenter">Presenter: Zarate</div><div class="pageno">6 / 12</div>
+</section>
+
+<!-- 7. Linear regression -->
+<section>
+  <div class="kicker">Parts D and E · Linear regression and diagnostics</div>
+  <h2>The regional urea rate is the input most associated with yield</h2>
+  <div class="cols" style="margin-top:6px">
+    <div class="w45">
+      <table>
+        <tr><th>Model B term (training n = 1,087)</th><th class="num">t/ha</th><th class="num">p</th></tr>
+        <tr><td>Yellow corn (vs white)</td><td class="num">+1.689</td><td class="num">&lt; 0.001</td></tr>
+        <tr><td>Urea, per 50-kg bag/ha</td><td class="num">+0.506</td><td class="num">&lt; 0.001</td></tr>
+        <tr><td>Mindanao (vs Luzon)</td><td class="num">+0.147</td><td class="num">0.047</td></tr>
+        <tr><td>Visayas (vs Luzon)</td><td class="num">−0.127</td><td class="num">0.150</td></tr>
+        <tr><td>Temperature, per °C</td><td class="num">−0.032</td><td class="num">0.066</td></tr>
+        <tr><td>Rainfall, per 100 mm</td><td class="num">+0.005</td><td class="num">0.110</td></tr>
+      </table>
+      <ul style="font-size:16px;margin-top:10px">
+        <li>Adjusted R² = 0.641. Test RMSE = 0.887, MAE = 0.672 t/ha. D4 (2010-2014) RMSE = 0.852.</li>
+        <li>Diagnostics: residuals normal (p = 0.626), GVIF ≤ 1.97. <b>Unequal variance</b> (Breusch-Pagan p &lt; 0.001), so we use robust HC3 SEs. No conclusion changes.</li>
+        <li>Rainfall becomes significant without the 52 influential rows, so we treat it as <b>not established</b>.</li>
+      </ul>
+    </div>
+    <div><img src="../figures/d2_predicted_vs_actual.png" alt="Predicted vs actual yield"></div>
+  </div>
+  <div class="presenter">Presenter: Zarate</div><div class="pageno">7 / 12</div>
+</section>
+
+<!-- 8. Logistic regression -->
+<section>
+  <div class="kicker">Part F · Logistic regression</div>
+  <h2>Screening provinces above the national yield: 73.8% accurate, AUC 0.831</h2>
+  <div class="cols" style="margin-top:8px">
+    <div>
+      <table>
+        <tr><th>Test set (466 rows), threshold 0.5</th><th class="num">Actual 0</th><th class="num">Actual 1</th></tr>
+        <tr><td>Predicted 0 (not above)</td><td class="num">208</td><td class="num">72 (FN)</td></tr>
+        <tr><td>Predicted 1 (above)</td><td class="num">50 (FP)</td><td class="num">136</td></tr>
+      </table>
+      <p style="font-size:16px">Sensitivity 0.654 · <b>Specificity 0.806</b> · Precision 0.731</p>
+      <ul style="font-size:17px">
+        <li><b>Urea OR = 2.88</b> (95% CI 2.43 to 3.44): each extra 50-kg bag/ha nearly triples the odds of an above-national yield.</li>
+        <li><b>Temperature OR = 0.87</b> per °C (0.79 to 0.96).</li>
+        <li><b>Costlier error: a false positive.</b> A struggling province labelled "above" may be skipped for support.</li>
+        <li>D4: AUC holds (0.820), but sensitivity drops to 0.407.</li>
+      </ul>
+    </div>
+    <div class="w40"><img src="../figures/f1_roc_curve.png" alt="ROC curve"></div>
+  </div>
+  <div class="presenter">Presenter: Moral</div><div class="pageno">8 / 12</div>
+</section>
+
+<!-- 9. ANCOVA -->
+<section>
+  <div class="kicker">Part G · ANCOVA (yellow corn, n = 759)</div>
+  <h2>Rainfall does not explain the island-group gap</h2>
+  <div class="cols" style="margin-top:8px">
+    <div class="w45">
+      <ul>
+        <li><b>Slopes check:</b> island group × urea p = 0.005 (slopes differ, so urea is not used). Island group × rainfall p = 0.565 (equal slopes), so <b>rainfall is the covariate</b>.</li>
+        <li>Rainfall: p = 0.806. Island group: p &lt; 0.001.</li>
+      </ul>
+      <table style="margin-top:10px">
+        <tr><th>Island group</th><th class="num">Raw mean</th><th class="num">Adjusted mean</th></tr>
+        <tr><td>Luzon</td><td class="num">4.328</td><td class="num">4.330</td></tr>
+        <tr><td>Visayas</td><td class="num">2.803</td><td class="num">2.801</td></tr>
+        <tr><td>Mindanao</td><td class="num">3.462</td><td class="num">3.460</td></tr>
+      </table>
+      <p class="note">All pairwise differences of the adjusted means p &lt; 0.001 (Tukey). t/ha.</p>
+    </div>
+    <div><img src="../figures/g1_slopes_check.png" alt="Slopes check"></div>
+  </div>
+  <div class="presenter">Presenter: Moral</div><div class="pageno">9 / 12</div>
+</section>
+
+<!-- 10. Forecast -->
+<section>
+  <div class="kicker">Part H · Time-series forecasting</div>
+  <h2>Price expected near 15 PHP/kg in 2026, within a wide band</h2>
+  <div class="cols" style="margin-top:6px">
+    <div class="w40">
+      <table>
+        <tr><th>2025 test</th><th class="num">RMSE</th><th class="num">MAPE</th></tr>
+        <tr><td>Seasonal naive</td><td class="num">2.208</td><td class="num"><b>13.39%</b></td></tr>
+        <tr><td>ETS(M,N,N)</td><td class="num">2.430</td><td class="num">15.45%</td></tr>
+        <tr><td>ARIMA(0,1,0)(1,0,1)[12]</td><td class="num"><b>2.195</b></td><td class="num">13.91%</td></tr>
+      </table>
+      <ul style="font-size:16px;margin-top:10px">
+        <li>ARIMA vs seasonal naive: a statistical tie (Diebold-Mariano p = 0.97).</li>
+        <li><b>Chosen: ARIMA, on RMSE.</b> The budget is in pesos, big misses cost more, the rule was set in advance, and its residuals are white noise (Ljung-Box p = 0.280; seasonal naive p &lt; 0.001).</li>
+        <li>Caveat: ARIMA under-forecast all 12 months of 2025.</li>
+        <li><b>Dec 2026: 15.17 PHP/kg (95%: 11.03 to 19.32).</b></li>
+      </ul>
+    </div>
+    <div><img src="../figures/h5_price_forecast_2026.png" alt="2026 forecast"></div>
+  </div>
+  <div class="presenter">Presenter: Setenta (with dashboard demo)</div><div class="pageno">10 / 12</div>
+</section>
+
+<!-- 11. Recommendations -->
+<section>
+  <div class="kicker">Part I · Recommendations</div>
+  <h2>What the DA corn program can do with these results</h2>
+  <ol style="font-size:19px;line-height:1.45;padding-left:24px;margin-top:14px">
+    <li><b>Target yellow corn support to the Visayas first.</b> 2.80 vs 4.33 t/ha in Luzon, a gap that is unchanged after the rainfall adjustment (Tests C2, G).</li>
+    <li><b>Pilot higher fertilizer use in the lowest-use regions and measure the result.</b> +0.51 t/ha per bag/ha and OR 2.88 are associations. The 2024 urea rate was lowest in Central Visayas (0.60), Davao (1.00), NIR (1.05) and Eastern Visayas (1.11) bags/ha.</li>
+    <li><b>Do not plan yields on capital-city rainfall.</b> Rainfall was not significant in the regression (p = 0.110) or the ANCOVA (p = 0.806).</li>
+    <li><b>Use the logistic model as a first screen.</b> Its specificity is 0.806, then confirm in the field. Its sensitivity fell to 0.407 in 2010-2014.</li>
+    <li><b>Budget for a 2026 price range of about 11 to 19 PHP/kg, not a single value,</b> and refit the forecast monthly.</li>
+  </ol>
+  <div class="presenter">Presenter: Tavera</div><div class="pageno">11 / 12</div>
+</section>
+
+<!-- 12. Limitations and future work -->
+<section>
+  <div class="kicker">Limitations and future work</div>
+  <h2>Associations, coarse inputs, and a wide forecast band</h2>
+  <div class="cols" style="margin-top:14px">
+    <div>
+      <h3 style="margin:0 0 8px;color:#8a6d00">Limitations</h3>
+      <ul>
+        <li>Weather at one point (the capital) per province. Fertilizer is a <b>regional</b> average (ecological-fallacy risk).</li>
+        <li>BARMM fertilizer missing for 2017 and 2021. Davao City and Zamboanga City have no weather data.</li>
+        <li>Repeated provinces across years and croptypes, so the rows are not fully independent.</li>
+        <li>Observational data: no causal claims.</li>
+        <li>Forecast tested on 12 months only. The 95% band is 8.29 PHP/kg wide by Dec 2026.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px;color:#8a6d00">Future work</h3>
+      <ul>
+        <li>Gridded rainfall over corn areas, and provincial fertilizer, irrigation and seed data.</li>
+        <li>Mixed-effects models with a province effect, validated by province or by year.</li>
+        <li>ARIMA with external regressors (imports, feed demand), tested with rolling-origin validation.</li>
+      </ul>
+      <p class="takeaway" style="margin-top:22px">Thank you. Questions?</p>
+    </div>
+  </div>
+  <div class="presenter">Presenter: Moral</div><div class="pageno">12 / 12</div>
+</section>
+
+</body>
+</html>

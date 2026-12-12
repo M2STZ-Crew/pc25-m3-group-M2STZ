@@ -3,7 +3,7 @@ B,Descriptive statistics and charts,"Median yield 1.94 t/ha (white corn) and 3.6
 "C, test 1",Welch t-test (and Wilcoxon rank-sum test),Mean yield 2.06 vs 3.75 t/ha; p < 0.001; Cohen's d = -1.49
 "C, test 2",One-way ANOVA and Tukey HSD (and Kruskal-Wallis test),"Mean yellow corn yield 4.33 (Luzon), 2.80 (Visayas), 3.47 (Mindanao) t/ha; p < 0.001; eta squared = 0.201"
 "C, test 3",Pearson correlation (and Spearman),"Rainfall and yield: r = 0.200 (white, p < 0.001), r = 0.060 (yellow, p = 0.096)"
-D,Multiple linear regression,Adjusted R² = 0.641; urea +0.506 t/ha per unit; test RMSE = 0.887 t/ha; D4 RMSE = 0.852 t/ha
+D,Multiple linear regression,Adjusted R² = 0.641; urea +0.506 t/ha per bag/ha; test RMSE = 0.887 t/ha; D4 RMSE = 0.852 t/ha
 E,Regression diagnostics,Shapiro-Wilk p = 0.626; Breusch-Pagan p < 0.001; largest GVIF = 1.97; 52 rows with Cook's D above 4/n
 F,Logistic regression,"Urea OR = 2.880; test accuracy = 0.738, sensitivity = 0.654, specificity = 0.806, AUC = 0.831"
 G,ANCOVA (covariate: rainfall),"Adjusted means 4.33 (Luzon), 2.80 (Visayas), 3.46 (Mindanao) t/ha; island group p < 0.001"

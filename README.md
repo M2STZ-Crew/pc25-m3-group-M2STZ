@@ -1,8 +1,23 @@
-# WALA PA TO HAHAHAH
+# Yield Gaps, Inputs and Prices in Philippine Corn Production
 
 **PC25 Milestone 3 Final Project: Industry Analytics & Predictive Dashboard**
 Sector: Agriculture (corn production in the Philippines)
 Group M2STZ
+
+- Repository: <https://github.com/M2STZ-Crew/pc25-m3-group-M2STZ>
+- Live dashboard (static, Vercel): <https://pc25-m3-group-m2stz.vercel.app>
+
+## Project overview
+
+Corn yields in the Philippines differ widely between provinces, between white and yellow corn, and between Luzon, the Visayas and Mindanao. This project links ten years of PSA provincial production data (2015-2024) with weather from NASA POWER, regional fertilizer use from PSA, and the monthly farmgate price of yellow corn. It answers five research questions for the Department of Agriculture's corn program planners:
+
+1. Do the croptypes and the island groups differ in yield? (hypothesis tests)
+2. How are rainfall, temperature and fertilizer use associated with yield? (correlation, linear regression and diagnostics)
+3. What distinguishes provinces above the national yield? (logistic regression)
+4. Does the island-group gap remain after accounting for rainfall? (ANCOVA)
+5. Where is the yellow corn farmgate price heading in 2026? (time-series forecasting)
+
+The full analysis, with every result and its interpretation, is in `report.html` (Parts A to I). The executive dashboard summarizes it for a non-technical reader, and the What-if page lets the reader try other input values in the two fitted models.
 
 ## Members and roles
 
@@ -35,7 +50,7 @@ pc25-m3-group-M2STZ/
 │   ├── 00_download_nasa_power.R  # downloads D2 (NASA POWER weather); run once, needs internet
 │   └── 01_cleaning.R             # Part A: imports, cleans and joins the data
 ├── figures/                      # every chart in the report, saved as PNG
-└── slides/                       # final_presentation.pdf
+└── slides/                       # final_presentation.pdf (at most 12 slides) and its HTML source
 ```
 
 ## How to run
@@ -56,6 +71,21 @@ pc25-m3-group-M2STZ/
 7. For the "What if" page, open `whatif.Rmd` and click **Run Document** (where the Knit button usually is). It opens in a window or your browser and stays live while RStudio runs it; close the window to stop it. It reads the two models that the report saved in `data/processed/`.
 
 To run only the cleaning, type `source("scripts/01_cleaning.R")` in the Console.
+
+**Posit Cloud.** Create a new project from this GitHub repository (*New Project > New Project from Git Repository*), then follow steps 3 to 7. Steps 3 and 5 take longer on the free tier. The What-if page opens in a new browser tab.
+
+## Report, dashboard and What-if workflow
+
+```
+data/raw/  --(scripts/01_cleaning.R, run by report.Rmd)-->  data/processed/*.csv
+report.Rmd --(knit)-->  report.html, figures/*.png, data/processed/results_*.csv, model_*.rds
+dashboard.Rmd --(knit; reads results_*.csv)-->  dashboard.html  --(copy)-->  index.html  --> Vercel
+whatif.Rmd --(Run Document; reads model_*.rds)-->  live Shiny app in RStudio
+```
+
+- **Report (`report.Rmd`)** follows the guide's Parts A to I: cleaning (A), EDA (B), three hypothesis tests (C), simple and multiple regression (D), diagnostics and ethics (E), logistic regression (F), ANCOVA (G), forecasting (H), and the summary, recommendations and limitations (I). Every number in the text is computed by inline R when the report is knitted.
+- **Dashboard (`dashboard.Rmd`)** has four pages: Overview (the problem and the data), Explore (rainfall vs yield, the price series and a searchable data table), Models (the regression and logistic results), and Forecast (the 12-month price forecast and how the model was chosen). It only reads the saved results and never refits a model.
+- **What-if page (`whatif.Rmd`)** is a Shiny app. It needs R running, so it is **not** part of the static Vercel deployment. Run it from RStudio (step 7). It predicts yield, its 95% prediction interval, and the chance of an above-national yield from the croptype, island group, rainfall, temperature and urea values you choose.
 
 ### Results files
 
@@ -84,12 +114,20 @@ Knitting `report.Rmd` saves these files in `data/processed/` for the dashboard a
 | D2b | Philippines administrative level 2 capital cities (coordinates of the province capitals, used for D2a) | OCHA (Humanitarian Data Exchange), source OpenStreetMap | [HDX dataset](https://data.humdata.org/dataset/04a2f6c1-ffba-49d3-91e8-9bf80068ac05) | Supplementary |
 | D3 | Monthly farmgate price of yellow corngrain, Philippines, 2010–2025 | PSA | [OpenSTAT table 2M4AFN01](https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2M__NFG/0032M4AFN01.px/) | Time series |
 | D4a, D4b | The same production and area tables as D1, for 2010–2014 | PSA | the same two links as D1 | Validation |
-| D5 | Corn estimated inorganic fertilizer use by region, grade and year, 2010–2024 | PSA | [OpenSTAT table 2E4ECFU0](https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2E__CS/0052E4ECFU0.px/) | Additional |
+| D5 | Corn estimated inorganic fertilizer use by region, grade and year, 2010–2024 (application rates in 50-kg bags per hectare; "Others" in kg per hectare) | PSA | [OpenSTAT table 2E4ECFU0](https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__2E__CS/0052E4ECFU0.px/) | Additional |
 
 Full details (access dates, rows, columns, join keys and licenses) are in `data/data_inventory.csv`, and every variable is described in `data/data_dictionary.csv`.
 
 **Licenses and credit.** PSA data: Philippine Statistics Authority, PSA OpenSTAT, licensed under CC BY 4.0 ([terms of use](https://openstat.psa.gov.ph/Terms)). NASA POWER data: obtained from the NASA Langley Research Center (LaRC) POWER Project, funded through the NASA Earth Science/Applied Science Program. Province capitals: OCHA Field Information Services Section, from OpenStreetMap, licensed under CC BY-IGO. We reshaped, cleaned and joined these data; the original files are unchanged in `data/raw/`.
 
+## Slides
+
+`slides/final_presentation.pdf` is the 12-slide deck for the 15-minute presentation. Every number in it comes from the knitted report. Its source, `slides/final_presentation.html`, can be edited and printed again to PDF from a browser (landscape, no margins, background graphics on).
+
 ## AI use
 
-The report's appendix contains our AI use statement.
+The report's appendix (Appendix, "AI use statement") describes which AI tools we used, for what, and how we checked their work.
+
+## License
+
+Code: see `LICENSE`. Data: the licenses listed above.

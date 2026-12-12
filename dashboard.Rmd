@@ -64,7 +64,7 @@ Overview
 Row
 -------------------------------------
 
-### Province-years in the analysis (2015-2024)
+### Province-croptype-years in the analysis (2015-2024)
 
 ```{r kpi-rows}
 valueBox(scales::comma(nrow(analysis_data)), icon = "fa-table")
@@ -102,9 +102,7 @@ Row
 
 ### The problem
 
-::: {.group-to-write}
-**[GROUP TO WRITE: the problem in one sentence, in plain language for the decision-maker.]**
-:::
+Corn yields per hectare differ widely between provinces, croptypes and island groups. Yellow corn in the Visayas yields far less than in Luzon. Planners need to know where yields are lowest, what goes with higher yields, and what the yellow corn farmgate price is likely to be in 2026, so that support reaches the provinces that need it.
 
 ### Data sources
 
@@ -161,9 +159,7 @@ analysis_data |>
 
 ### What this page shows
 
-::: {.group-to-write}
-**[GROUP TO WRITE: two or three sentences in plain language on what the decision-maker should notice in these charts and how to use the table.]**
-:::
+Gold points (yellow corn) sit well above grey points (white corn) at every rainfall level, and wetter provinces are not clearly higher-yielding. Croptype matters far more than rainfall. The price line shows the 2022-2023 spike and the fall back to about `r sprintf("%.0f", latest_price)` PHP/kg by the latest month. Use the filter boxes above each column of the table to pick a province, region, croptype or year, and sort by `yield_t_ha` to find the lowest-yielding province-years. `fert_all_grades` is the region's fertilizer application rate in 50-kg bags per hectare.
 
 Models
 =====================================
@@ -257,9 +253,10 @@ ggplotly(p_importance, tooltip = c("x", "text"))
 
 ### The models in plain words
 
-::: {.group-to-write}
-**[GROUP TO WRITE: the key regression and logistic results in plain words for the decision-maker: what raises or lowers yield, how well the logistic model spots provinces above the national yield, and which error matters more.]**
-:::
+- **What goes with higher yield.** Yellow corn yields about `r sprintf("%.2f", regression_coefficients$estimate[regression_coefficients$term == "croptypeYellow Corn"])` t/ha more than white corn under the same conditions. Each extra 50-kg bag of urea per hectare in a region's average rate goes with about `r sprintf("%.2f", regression_coefficients$estimate[regression_coefficients$term == "fert_urea"])` t/ha more yield. Rainfall and temperature show no significant effect once these are known. These are associations from regional fertilizer data, not proof that more fertilizer causes higher yield.
+- **How accurate the predictions are.** Predicted yields are typically off by about `r sprintf("%.1f", test_rmse)` t/ha.
+- **Spotting provinces above the national yield.** The logistic model labels `r sprintf("%.0f", 100 * test_accuracy)`% of test province-years correctly. It catches about `r sprintf("%.0f", 100 * logistic_metrics$sensitivity[1])`% of the provinces that are above the national yield, and correctly clears about `r sprintf("%.0f", 100 * logistic_metrics$specificity[1])`% of those that are not.
+- **Which error matters more.** For targeting support, the costlier error is a false "above": a struggling province labelled above the national yield may be skipped. That happened in `r confusion_matrix$Freq[confusion_matrix$Prediction == 1 & confusion_matrix$Reference == 0]` of the `r sum(confusion_matrix$Freq[confusion_matrix$Reference == 0])` below-national test rows. Use the model as a first screen, then confirm in the field.
 
 To try other values, open `whatif.Rmd` in RStudio and click **Run Document**: it predicts the yield and the chance of an above-national yield from the values you choose.
 
@@ -342,6 +339,4 @@ forecast_accuracy |>
 
 ### The forecast in plain words
 
-::: {.group-to-write}
-**[GROUP TO WRITE: what the forecast means for the decision-maker, in plain language, including how wide the uncertainty band is.]**
-:::
+The model (ARIMA) expects the yellow corn farmgate price to stay close to its December 2025 level: `r sprintf("%.2f", first_month$forecast)` PHP/kg in `r format(first_month$month, "%B %Y")` and `r sprintf("%.2f", last_month$forecast)` PHP/kg in `r format(last_month$month, "%B %Y")`. The uncertainty grows every month. The 95% band is `r sprintf("%.2f", first_month$width_95)` PHP/kg wide in the first month and `r sprintf("%.2f", last_month$width_95)` PHP/kg wide by `r format(last_month$month, "%B %Y")` (`r sprintf("%.2f", last_month$lower_95)` to `r sprintf("%.2f", last_month$upper_95)`). Plan with the range, not the single line, and update the forecast each month. ARIMA and the seasonal naive model were almost equally accurate on 2025 (see the accuracy table). ARIMA was kept for its lower RMSE and better-behaved errors, but it forecast every 2025 month too low.

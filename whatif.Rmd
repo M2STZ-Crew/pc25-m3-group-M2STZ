@@ -62,7 +62,7 @@ sliderInput("temp_c", "Mean temperature (°C)",
             value = round(median(training_data$temp_c), 1),
             step = 0.1)
 
-sliderInput("fert_urea", "Urea fertilizer use in the region (unit not stated by PSA)",
+sliderInput("fert_urea", "Urea application rate in the region (50-kg bags per hectare)",
             min = floor(min(training_data$fert_urea)),
             max = ceiling(max(training_data$fert_urea)),
             value = round(median(training_data$fert_urea), 1),
@@ -123,9 +123,13 @@ Row
 
 ### How to read these numbers
 
-::: {.group-to-write}
-**[GROUP TO WRITE: in plain language for the decision-maker, how to read the three boxes above and what they cannot tell.]**
-:::
+- **Predicted yield.** This is the average yield the regression model expects for a province-year with the values you chose.
+- **95% prediction interval.** This is the range in which a single province-year with these values would fall 95% of the time. It is wide, about ±1.7 t/ha, because provinces with the same inputs still differ a lot.
+- **Chance of an above-national yield.** This is the logistic model's probability that such a province-year beats the national yield of its croptype.
+
+Move one slider at a time to see how much each input changes the result. The urea slider moves the prediction most, and rainfall and temperature move it very little.
+
+**What these numbers cannot tell you.** They are associations from 2015-2024 data, not promises. Raising urea in the model does not mean that applying more fertilizer on a farm will add the same yield. Fertilizer here is a *regional* average, and weather is measured at the province capital. The models know nothing about seed, irrigation, soil, pests or typhoons. The sliders stop at the lowest and highest values in the data, because predictions outside that range are not reliable.
 
 ### The values you chose
 
@@ -138,6 +142,6 @@ renderTable({
     select(croptype, island_group, rain_mm, temp_c, fert_urea) |>
     rename(Croptype = croptype, `Island group` = island_group,
            `Rainfall (mm)` = rain_mm, `Temperature (°C)` = temp_c,
-           `Urea fertilizer use` = fert_urea)
+           `Urea (bags/ha)` = fert_urea)
 }, digits = 1)
 ```
