@@ -129,7 +129,55 @@
     });
   }
 
+  // ---- Header -------------------------------------------------------------
+  // The corn icon and the site title become one link to the homepage, laid
+  // out side by side (see "Header" in dashboard.css). The icon is decorative
+  // there, because the title names the link.
+  function buildBrandLink() {
+    var header = document.querySelector(".navbar-header");
+    var logo = header && header.querySelector(".navbar-logo");
+    var brand = header && header.querySelector(".navbar-brand");
+    if (!header || !brand || header.querySelector(".brand-link")) return;
+    // the first page is the homepage (flexdashboard may not have built its
+    // page links yet, so look at the pages themselves)
+    var home = document.querySelector(".section.level1[id]");
+    var link = document.createElement("a");
+    link.className = "brand-link";
+    link.setAttribute("href", home ? "#" + home.id : "#");
+    header.insertBefore(link, logo || brand);
+    if (logo) {
+      link.appendChild(logo);
+      logo.classList.remove("pull-left");
+      var img = logo.querySelector("img");
+      if (img) img.setAttribute("alt", "");
+    }
+    link.appendChild(brand);
+    // runs before flexdashboard's own link handling, so the page changes once
+    link.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var href = link.getAttribute("href");
+      if (window.FlexDashboardUtils && href.length > 1) window.FlexDashboardUtils.showPage(href);
+      else window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
+    }, true);
+  }
+  // The title may wrap onto more lines on a narrow screen or when zoomed, so
+  // the page starts below the header's real height, not a fixed one.
+  function syncHeaderHeight() {
+    var header = document.querySelector(".navbar-header");
+    if (!header || !header.offsetHeight) return;
+    document.documentElement.style.setProperty("--nav-live", header.offsetHeight + "px");
+  }
+
   onReady(function () {
+    buildBrandLink();
+    syncHeaderHeight();
+    var headerEl = document.querySelector(".navbar-header");
+    if (headerEl && "ResizeObserver" in window) new ResizeObserver(syncHeaderHeight).observe(headerEl);
+    else window.addEventListener("resize", debounce(syncHeaderHeight, 100));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncHeaderHeight);
+
     var $ = window.jQuery;
     if (!$) return;
 
