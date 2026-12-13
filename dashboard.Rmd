@@ -12,7 +12,7 @@ output:
     favicon: assets/logo.svg
     navbar:
       - { title: "Full report", href: "report.html", align: right, icon: "fa-file-lines" }
-      - { title: "Slides", href: "slides/final_presentation.pdf", align: right, icon: "fa-person-chalkboard" }
+      - { title: "Slides", href: "https://fresh-peak-69322962.figma.site/#1", align: right, icon: "fa-person-chalkboard" }
       - { title: "Source", href: "https://github.com/M2STZ-Crew/pc25-m3-group-M2STZ", align: right, icon: "fa-code" }
     includes:
       before_body: assets/skip-link.html
