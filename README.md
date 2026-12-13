@@ -7,6 +7,18 @@ Group M2STZ
 - Repository: <https://github.com/M2STZ-Crew/pc25-m3-group-M2STZ>
 - Live dashboard (static, Vercel): <https://pc25-m3-group-m2stz.vercel.app>
 
+## Final deliverables
+
+| Deliverable | Where to find it |
+|---|---|
+| Technical report | [`report.Rmd`](report.Rmd) (source) and [`report.html`](report.html) (knitted). PDF copy: `report.pdf` |
+| Executive dashboard | [`dashboard.Rmd`](dashboard.Rmd) and [`dashboard.html`](dashboard.html), live at <https://pc25-m3-group-m2stz.vercel.app> |
+| "What if" page (Shiny) | [`whatif.Rmd`](whatif.Rmd), run from RStudio (see [How to run](#how-to-run), step 7) |
+| Data inventory and cleaning script | [`data/data_inventory.csv`](data/data_inventory.csv), [`data/data_dictionary.csv`](data/data_dictionary.csv), [`scripts/01_cleaning.R`](scripts/01_cleaning.R) |
+| Presentation slides | [`slides/final_presentation.pdf`](slides/final_presentation.pdf) (12 slides) |
+| Contribution statements and peer evaluation | [`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md) |
+| AI use log | [`AI_Log.md`](AI_Log.md) (summarized in the report's appendix) |
+
 ## Project overview
 
 Corn yields in the Philippines differ widely between provinces, between white and yellow corn, and between Luzon, the Visayas and Mindanao. This project links ten years of PSA provincial production data (2015-2024) with weather from NASA POWER, regional fertilizer use from PSA, and the monthly farmgate price of yellow corn. It answers five research questions for the Department of Agriculture's corn program planners:
@@ -21,22 +33,27 @@ The full analysis, with every result and its interpretation, is in `report.html`
 
 ## Members and roles
 
-| Member | Role |
-|---|---|
-| Marcella, Justine S. | Lead Developer |
-| Moral, Justine Carlo R. | Technical Writer |
-| Setenta, Kurt Danielle P. | UI/UX Designer |
-| Tavera, Rhence Bryan E. | Project Manager |
-| Zarate, Kurt Russel B. | Data Analyst |
+| Member | Role | Main responsibilities |
+|---|---|---|
+| Marcella, Justine S. | Lead Developer | R code: cleaning and joining, the report's analysis code, the What-if app |
+| Moral, Justine Carlo R. | Technical Writer | Report text and the PDF version of the report |
+| Setenta, Kurt Danielle P. | UI/UX Designer | Design and front end of the executive dashboard |
+| Tavera, Rhence Bryan E. | Project Manager | Planning and deadlines, README, AI use log, contribution statements and peer evaluation |
+| Zarate, Kurt Russel B. | Data Analyst | Datasets, the analysis in Parts B to H, the GitHub repository |
+
+Each member's full contribution statement is in [`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md).
 
 ## What is in this repository
 
 ```
 pc25-m3-group-M2STZ/
 ├── README.md                     # this file
+├── AI_Log.md                     # every use of AI tools: which tool, for what, how we checked it
+├── Peer_Evaluation_Contribution.md  # contribution statements and peer evaluation (one form per member)
 ├── pc25-m3-group-M2STZ.Rproj     # open this first in RStudio
 ├── report.Rmd                    # the technical report (knit it to make report.html)
 ├── report.html                   # the knitted report
+├── report.pdf                    # PDF copy of the report, prepared by the Technical Writer
 ├── dashboard.Rmd                 # the executive dashboard (knit it to make dashboard.html)
 ├── dashboard.html                # the knitted dashboard
 ├── index.html                    # a copy of dashboard.html, the page the Vercel deployment shows
@@ -126,7 +143,11 @@ Full details (access dates, rows, columns, join keys and licenses) are in `data/
 
 ## AI use
 
-The report's appendix (Appendix, "AI use statement") describes which AI tools we used, for what, and how we checked their work.
+We used three AI tools: Claude (Anthropic) throughout development, ChatGPT (OpenAI) for prompt engineering, and Gemini (Google) for design, image and graphics ideas. No AI tool generated or changed any data. [`AI_Log.md`](AI_Log.md) lists every AI-assisted task, what the tool produced and how we checked it; the report's appendix ("AI use statement") summarizes it.
+
+## Contribution and peer evaluation
+
+[`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md) has each member's contribution statement and peer evaluation form (deliverable 8). Each member confirms their own section. The GitHub commit history is the other record of who did what.
 
 ## License
 
