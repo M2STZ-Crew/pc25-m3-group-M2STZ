@@ -58,6 +58,7 @@ pc25-m3-group-M2STZ/
 ├── dashboard.html                # the knitted dashboard
 ├── index.html                    # a copy of dashboard.html, the page the Vercel deployment shows
 ├── whatif.Rmd                    # the "What if" page, a Shiny app (open it and click Run Document)
+├── assets/                       # the dashboard's look: dashboard.css, dashboard.js, logo, fonts (OFL), header and footer snippets
 ├── data/
 │   ├── raw/                      # original downloads, never edited
 │   ├── processed/                # cleaned tables (scripts/01_cleaning.R) and model results (report.Rmd)

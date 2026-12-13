@@ -1,17 +1,31 @@
 ---
-title: "Philippine Corn Dashboard (Group M2STZ)"
+title: "Yield Gaps, Inputs and Prices in Philippine Corn Production"
+lang: en
 output:
   flexdashboard::flex_dashboard:
+    mathjax: null
     orientation: rows
-    vertical_layout: fill
+    vertical_layout: scroll
+    theme: bootstrap
+    css: assets/dashboard.css
+    logo: assets/logo.svg
+    favicon: assets/logo.svg
+    navbar:
+      - { title: "Full report", href: "report.html", align: right, icon: "fa-file-lines" }
+      - { title: "Slides", href: "slides/final_presentation.pdf", align: right, icon: "fa-person-chalkboard" }
+      - { title: "Source", href: "https://github.com/M2STZ-Crew/pc25-m3-group-M2STZ", align: right, icon: "fa-code" }
+    includes:
+      before_body: assets/skip-link.html
+      after_body: assets/footer.html
 ---
 
 ```{r setup, include = FALSE}
-library(flexdashboard)  # the dashboard layout and valueBox()
+library(flexdashboard)  # the dashboard layout
 library(tidyverse)      # read_csv(), dplyr and ggplot2
 library(plotly)         # ggplotly() makes a ggplot2 chart interactive
 library(DT)             # datatable() makes a searchable table
 library(here)           # here() builds file paths from the project folder
+library(htmltools)      # tags$...() builds the hero, stat tiles and topic cards
 
 # The dashboard only reads the cleaned tables that scripts/01_cleaning.R
 # saved in data/processed/ (knit report.Rmd first). Nothing is refitted here.
@@ -40,164 +54,452 @@ forecast_accuracy <- read_csv(here("data", "processed", "results_forecast_accura
                               show_col_types = FALSE)
 price_forecast <- read_csv(here("data", "processed", "results_price_forecast.csv"),
                            show_col_types = FALSE)
+# The one-line summary of each part of the report (Part I), shown on the
+# Overview page as the key results.
+results_summary <- read_csv(here("data", "processed", "results_summary.csv"),
+                            show_col_types = FALSE)
 
 # Plain names of the model terms, from the important predictors table.
 term_labels <- important_predictors |>
   distinct(term, label)
 
-# The same two colors for the croptypes as in the report.
-croptype_colors <- c("White Corn" = "grey60", "Yellow Corn" = "goldenrod")
-```
-
-```{css dashboard-styles, echo = FALSE}
-/* Yellow boxes mark the places where the group writes its own text. */
-.group-to-write {
-  background-color: #fff3cd;
-  border-left: 5px solid #d39e00;
-  padding: 10px 14px;
-}
-```
-
-Overview
-=====================================
-
-Row
--------------------------------------
-
-### Province-croptype-years in the analysis (2015-2024)
-
-```{r kpi-rows}
-valueBox(scales::comma(nrow(analysis_data)), icon = "fa-table")
-```
-
-### National yield of yellow corn in 2024 (t/ha)
-
-```{r kpi-yield-yellow}
+# The headline values used on more than one page. They are the same
+# selections as before (filter and pull from the saved tables); the Overview
+# page now shows them too, so they are taken here, once.
 yield_yellow_2024 <- national_corn |>
   filter(croptype == "Yellow Corn", year == 2024) |>
   pull(yield_t_ha)
-valueBox(round(yield_yellow_2024, 2), icon = "fa-seedling")
-```
-
-### National yield of white corn in 2024 (t/ha)
-
-```{r kpi-yield-white}
 yield_white_2024 <- national_corn |>
   filter(croptype == "White Corn", year == 2024) |>
   pull(yield_t_ha)
-valueBox(round(yield_white_2024, 2), icon = "fa-seedling")
-```
-
-### Farmgate price of yellow corn in the latest month (PHP/kg)
-
-```{r kpi-price}
 latest_price <- price_monthly |>
   slice_max(date) |>
   pull(price_php_kg)
-valueBox(round(latest_price, 2), icon = "fa-tag")
+latest_month <- max(price_monthly$date)
+test_rmse <- regression_metrics |>
+  filter(data_set == "Test set") |>
+  pull(rmse)
+test_rows <- regression_metrics |>
+  filter(data_set == "Test set") |>
+  pull(rows)
+test_accuracy <- logistic_metrics |>
+  filter(data_set == "Test set (2015-2024)") |>
+  pull(accuracy)
+test_auc <- logistic_metrics |>
+  filter(data_set == "Test set (2015-2024)") |>
+  pull(auc)
+first_month <- price_forecast |> slice_min(month)
+last_month <- price_forecast |> slice_max(month)
+effect_yellow <- regression_coefficients$estimate[regression_coefficients$term == "croptypeYellow Corn"]
+effect_urea <- regression_coefficients$estimate[regression_coefficients$term == "fert_urea"]
+
+# ---- Look and feel (presentation only) ---------------------------------
+# The same two colors for the croptypes as in the report, plus a shape for
+# each, so the two series differ by more than color.
+croptype_colors <- c("White Corn" = "grey60", "Yellow Corn" = "goldenrod")
+croptype_shapes <- c("White Corn" = 16, "Yellow Corn" = 17)   # circle, triangle
+
+# Colors of the design system (assets/dashboard.css).
+ink <- "#16241b"
+ink_muted <- "#44544a"
+grid_color <- "#e6dfcc"
+price_color <- "#a4471f"      # prices
+yield_color <- "#2f6b2a"      # yields
+band_color <- "218, 165, 32"  # goldenrod, for the forecast intervals
+
+# Topic chips: yields, production inputs, prices, models and data. Each has
+# an icon and a word, so the topic never depends on color alone.
+topic_info <- list(
+  yield = list(icon = "fa-seedling",        label = "Yield gaps"),
+  input = list(icon = "fa-cloud-sun-rain",  label = "Inputs"),
+  price = list(icon = "fa-tag",             label = "Prices"),
+  model = list(icon = "fa-diagram-project", label = "Models"),
+  data  = list(icon = "fa-table",           label = "Data")
+)
+topic_chip <- function(topic, label = NULL) {
+  info <- topic_info[[topic]]
+  style <- if (topic == "data") "model" else topic
+  tags$span(class = paste0("topic topic-", style),
+            tags$i(class = paste("fa", info$icon), `aria-hidden` = "true"),
+            if (is.null(label)) info$label else label)
+}
+# The same chips as text on one line, for the card titles written in
+# Markdown (a line break would end the Markdown heading).
+chip <- function(...) gsub("\\n\\s*", "", as.character(topic_chip(...)))
+chart_sub <- function(text) paste0('<span class="chart-sub">', htmlEscape(text), "</span>")
+
+# One headline figure with its unit, what it measures, and where and when.
+stat_tile <- function(topic, value, unit, label, detail) {
+  tags$div(class = "stat",
+           topic_chip(topic),
+           tags$p(class = "stat-value", value,
+                  if (!is.null(unit)) tags$span(class = "stat-unit", unit)),
+           tags$p(class = "stat-label", label),
+           tags$p(class = "stat-detail", detail))
+}
+stat_strip <- function(..., cols = 3) {
+  tags$div(class = "stat-strip on-dark", style = paste0("--cols:", cols), ...)
+}
+# The heading at the top of the Explore, Models and Forecast pages.
+page_intro <- function(title, text, topics) {
+  tags$div(class = "page-intro on-dark",
+           tags$div(tags$h2(title), tags$p(text)),
+           tags$ul(class = "topic-legend", `aria-label` = "Topics on this page",
+                   lapply(topics, function(t) tags$li(topic_chip(t)))))
+}
+
+# A light ggplot2 theme that matches the cards; ggplotly() carries it over.
+theme_dashboard <- function() {
+  theme_minimal(base_size = 13) +
+    theme(panel.grid.major = element_line(color = grid_color, linewidth = 0.4),
+          panel.grid.minor = element_blank(),
+          axis.text = element_text(color = ink_muted),
+          axis.title = element_text(color = ink),
+          strip.text = element_text(color = ink, face = "bold", hjust = 0),
+          plot.background = element_rect(fill = "transparent", color = NA),
+          panel.background = element_rect(fill = "transparent", color = NA))
+}
+# The same fonts, hover box, legend position and toolbar for every chart.
+style_plot <- function(p, legend_title = NULL, margin_l = 60) {
+  p |>
+    layout(font = list(family = "'Source Sans 3', 'Source Sans Pro', system-ui, sans-serif",
+                       size = 13, color = ink),
+           paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)",
+           hoverlabel = list(bgcolor = "#0c2116", bordercolor = "#0c2116",
+                             font = list(color = "#eef2ea", size = 13,
+                                         family = "'Source Sans 3', system-ui, sans-serif")),
+           legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom",
+                         title = list(text = legend_title %||% "", font = list(size = 13)),
+                         font = list(size = 13)),
+           xaxis = list(title = list(font = list(size = 14)), tickfont = list(size = 12)),
+           yaxis = list(title = list(font = list(size = 14)), tickfont = list(size = 12)),
+           margin = list(l = margin_l, r = 16, t = 36, b = 56)) |>
+    config(displaylogo = FALSE, responsive = TRUE,
+           modeBarButtonsToRemove = c("lasso2d", "select2d", "autoScale2d",
+                                      "hoverCompareCartesian", "hoverClosestCartesian",
+                                      "toggleSpikelines"))
+}
 ```
 
-Row
--------------------------------------
-
-### The problem
-
-Corn yields per hectare differ widely between provinces, croptypes and island groups. Yellow corn in the Visayas yields far less than in Luzon. Planners need to know where yields are lowest, what goes with higher yields, and what the yellow corn farmgate price is likely to be in 2026, so that support reaches the provinces that need it.
-
-### Data sources
-
-- **D1:** PSA OpenSTAT, corn production and area harvested by province, 2015-2024
-- **D2:** NASA POWER, monthly rainfall, temperature and humidity at each province capital (capitals from OCHA HDX), 2010-2024
-- **D3:** PSA OpenSTAT, monthly farmgate price of yellow corn, 2010-2025
-- **D4:** PSA OpenSTAT, the same production and area tables for 2010-2014
-- **D5:** PSA OpenSTAT, corn fertilizer use by region, 2010-2024
-
-Explore
+Overview {data-icon="fa-house"}
 =====================================
 
 Row
 -------------------------------------
 
-### Annual rainfall and corn yield by province, 2015-2024
+### Yield Gaps, Inputs and Prices in Philippine Corn Production {.no-title .hero-card}
 
-```{r explore-scatter}
-# text = ... adds the province and year to the box that appears when the
-# mouse is over a point.
-p_scatter <- ggplot(analysis_data,
-                    aes(x = rain_mm, y = yield_t_ha, color = croptype,
-                        text = paste(province, year))) +
-  geom_point(alpha = 0.5) +
-  scale_color_manual(values = croptype_colors) +
-  labs(x = "Annual rainfall at the province capital (mm)",
-       y = "Yield (t/ha)", color = "Croptype")
-ggplotly(p_scatter, tooltip = c("text", "x", "y"))
-```
-
-### Monthly farmgate price of yellow corn (PHP/kg)
-
-```{r explore-price}
-p_price <- ggplot(price_monthly, aes(x = date, y = price_php_kg)) +
-  geom_line(color = "darkgoldenrod") +
-  labs(x = "Month", y = "Farmgate price (PHP/kg)")
-ggplotly(p_price)
+```{r overview-hero}
+tags$section(
+  class = "hero has-photo", `aria-labelledby` = "hero-title",
+  tags$div(
+    class = "hero-inner",
+    tags$p(class = "hero-eyebrow",
+           tags$i(class = "fa fa-seedling", `aria-hidden` = "true"),
+           "Industry analytics, Group M2STZ"),
+    tags$h1(id = "hero-title", "Yield Gaps, Inputs and Prices in ",
+            tags$span(class = "accent", "Philippine Corn Production")),
+    tags$p(class = "hero-lede",
+           "Ten years of PSA provincial corn data (2015-2024), linked with NASA POWER weather,",
+           "regional fertilizer use and the monthly farmgate price of yellow corn. See where",
+           "yields fall short, which inputs go with higher yield, and where the price is",
+           "heading in 2026."),
+    tags$div(class = "hero-actions",
+             tags$a(class = "btn-cta btn-primary-cta", href = "#explore",
+                    "Explore the analysis",
+                    tags$i(class = "fa fa-arrow-right", `aria-hidden` = "true")),
+             tags$a(class = "btn-cta btn-ghost-cta", href = "report.html",
+                    tags$i(class = "fa fa-file-lines", `aria-hidden` = "true"),
+                    "Read the full report"))
+  ),
+  stat_strip(
+    cols = 4,
+    stat_tile("data", scales::comma(nrow(analysis_data)), NULL,
+              "Province-croptype-years in the analysis",
+              "One row per province, croptype and year, 2015-2024 (PSA OpenSTAT)"),
+    stat_tile("yield", sprintf("%.2f", yield_yellow_2024), "t/ha",
+              "National yield of yellow corn in 2024",
+              "Philippines: production divided by area harvested (PSA)"),
+    stat_tile("yield", sprintf("%.2f", yield_white_2024), "t/ha",
+              "National yield of white corn in 2024",
+              "Philippines: production divided by area harvested (PSA)"),
+    stat_tile("price", sprintf("%.2f", latest_price), "PHP/kg",
+              "Farmgate price of yellow corn in the latest month",
+              paste0(format(latest_month, "%B %Y"), ", national average (PSA Farm Price Survey)"))
+  )
+)
 ```
 
 Row
 -------------------------------------
 
-### Search the data: one row per province, croptype and year
+### What you can learn {.no-title .topics-card}
+
+```{r overview-topics}
+key_result <- function(part_name) {
+  results_summary |> filter(part == part_name) |> pull(key_result)
+}
+topic_card <- function(kind, chip_label, title, question, finding_label, finding,
+                       link_text, href) {
+  tags$article(
+    class = paste0("topic-card is-", kind),
+    tags$div(topic_chip(kind, chip_label)),
+    tags$h3(title),
+    tags$p(class = "question", question),
+    tags$p(class = "finding", tags$span(class = "finding-label", finding_label), finding),
+    tags$a(class = "text-link", href = href, link_text,
+           tags$i(class = "fa fa-arrow-right", `aria-hidden` = "true"))
+  )
+}
+
+tagList(
+  tags$div(class = "section-head",
+           tags$h2("Three questions the analysis answers"),
+           tags$p("Each topic has its own color and icon throughout the site, so yields,",
+                  "production inputs and prices are easy to tell apart.")),
+  tags$div(
+    class = "topic-grid",
+    topic_card("yield", "Yield gaps", "Where yields fall short",
+               "Do the croptypes and the island groups differ in yield?",
+               "Report, Part C (test 2)",
+               key_result("C, test 2"),
+               "Compare yields by province", "#explore"),
+    topic_card("input", "Production inputs", "What goes with higher yield",
+               "How are rainfall, temperature and fertilizer use associated with yield?",
+               "Regression model, Part D",
+               paste0("Each extra 50-kg bag of urea per hectare in a region's average rate goes with about ",
+                      sprintf("%.2f", effect_urea), " t/ha more yield. Rainfall and temperature show no ",
+                      "significant effect once these are known."),
+               "See the models", "#models"),
+    topic_card("price", "Prices", "Where the price is heading",
+               "Where is the yellow corn farmgate price heading in 2026?",
+               "ARIMA forecast, Part H",
+               paste0(sprintf("%.2f", first_month$forecast), " PHP/kg in ",
+                      format(first_month$month, "%B %Y"), " and ",
+                      sprintf("%.2f", last_month$forecast), " PHP/kg in ",
+                      format(last_month$month, "%B %Y"), ", with a 95% interval of ",
+                      sprintf("%.2f", last_month$lower_95), " to ",
+                      sprintf("%.2f", last_month$upper_95), " PHP/kg by then."),
+               "See the 12-month forecast", "#forecast")
+  )
+)
+```
+
+Row
+-------------------------------------
+
+### The problem {.prose data-width=5}
+
+Corn yields per hectare differ widely between provinces, croptypes and island groups. Yellow corn in the Visayas yields far less than in Luzon. Planners need to know where yields are lowest, what goes with higher yields, and what the yellow corn farmgate price is likely to be in 2026, so that support reaches the provinces that need it.
+
+### Data sources {.prose data-width=7}
+
+<ul class="source-list">
+<li><span class="source-id">D1</span><span>PSA OpenSTAT, corn production and area harvested by province, 2015-2024</span></li>
+<li><span class="source-id">D2</span><span>NASA POWER, monthly rainfall, temperature and humidity at each province capital (capitals from OCHA HDX), 2010-2024</span></li>
+<li><span class="source-id">D3</span><span>PSA OpenSTAT, monthly farmgate price of yellow corn, 2010-2025</span></li>
+<li><span class="source-id">D4</span><span>PSA OpenSTAT, the same production and area tables for 2010-2014</span></li>
+<li><span class="source-id">D5</span><span>PSA OpenSTAT, corn fertilizer use by region, 2010-2024</span></li>
+</ul>
+
+Row
+-------------------------------------
+
+### `r chip("model")` Key results from the report, Parts B to H `r chart_sub("The one-line summary of each method, as saved by the report (Part I)")` {.table-card}
+
+```{r overview-key-results}
+# The topic of each part of the report, from the research questions in the
+# README: yields (questions 1, 3 and 4), inputs (question 2), prices (5).
+part_topics <- c("B" = "yield", "C, test 1" = "yield", "C, test 2" = "yield",
+                 "C, test 3" = "input", "D" = "input", "E" = "model",
+                 "F" = "yield", "G" = "yield", "H" = "price")
+results_summary |>
+  mutate(Topic = map_chr(part, ~ chip(part_topics[[.x]])),
+         Part = htmlEscape(part),
+         Method = htmlEscape(method),
+         `Key result` = htmlEscape(key_result)) |>
+  select(Topic, Part, Method, `Key result`) |>
+  knitr::kable(format = "html", escape = FALSE, table.attr = 'class="table key-results"')
+```
+
+Explore {data-icon="fa-magnifying-glass-chart"}
+=====================================
+
+Row
+-------------------------------------
+
+### Explore {.no-title .intro-card}
+
+```{r explore-intro}
+page_intro("Explore the data",
+           paste("Yield and rainfall for every province, croptype and year from 2015 to 2024,",
+                 "and the national farmgate price of yellow corn month by month since 2010."),
+           c("yield", "input", "price"))
+```
+
+Row {data-height=500}
+-------------------------------------
+
+### `r chip("yield")``r chip("input")` Annual rainfall and corn yield by province, 2015-2024 `r chart_sub(paste0("Each point is one province, croptype and year (", scales::comma(nrow(analysis_data)), " points). Yield in t/ha; rainfall in mm per year at the province capital."))` {.plot-card data-width=7}
+
+```{r explore-scatter, fig.height = 5}
+# text = ... adds the province and year to the box that appears when the
+# mouse is over a point. Color and shape both show the croptype.
+p_scatter <- ggplot(analysis_data,
+                    aes(x = rain_mm, y = yield_t_ha, color = croptype, shape = croptype,
+                        text = paste0("<b>", province, ", ", year, "</b><br>", croptype,
+                                      "<br>Rainfall: ", scales::comma(rain_mm, accuracy = 1), " mm",
+                                      "<br>Yield: ", sprintf("%.2f", yield_t_ha), " t/ha"))) +
+  geom_point(alpha = 0.6, size = 2) +
+  scale_color_manual(values = croptype_colors) +
+  scale_shape_manual(values = croptype_shapes) +
+  scale_x_continuous(labels = scales::comma) +
+  labs(x = "Annual rainfall at the province capital (mm)",
+       y = "Yield (t/ha)", color = "Croptype", shape = "Croptype") +
+  theme_dashboard()
+ggplotly(p_scatter, tooltip = "text") |>
+  style_plot(legend_title = "Croptype")
+```
+
+> Sources: PSA OpenSTAT (D1) and NASA POWER (D2). Click a croptype in the legend to hide or show it; drag to zoom, double-click to reset.
+
+### `r chip("price")` Monthly farmgate price of yellow corn (PHP/kg) `r chart_sub(paste0("Philippines, national average, ", format(min(price_monthly$date), "%B %Y"), " to ", format(latest_month, "%B %Y")))` {.plot-card data-width=5}
+
+```{r explore-price, fig.height = 5}
+p_price <- ggplot(price_monthly,
+                  aes(x = date, y = price_php_kg, group = 1,
+                      text = paste0("<b>", format(date, "%B %Y"), "</b><br>",
+                                    sprintf("%.2f", price_php_kg), " PHP/kg"))) +
+  geom_line(color = price_color, linewidth = 0.7) +
+  labs(x = "Month", y = "Farmgate price (PHP/kg)") +
+  theme_dashboard()
+ggplotly(p_price, tooltip = "text") |>
+  style_plot()
+```
+
+> Source: PSA OpenSTAT, Farm Price Survey (D3): the price received by farmers at the first point of sale.
+
+Row
+-------------------------------------
+
+### What this page shows {.prose .prose-columns}
+
+Gold triangles (yellow corn) sit well above grey circles (white corn) at every rainfall level. Wetter province-years tend to have slightly higher white corn yields, a weak link, and for yellow corn the link is weaker still and not found by every test (report, Part C, Test 3). Croptype matters far more than rainfall.
+
+The price line shows the 2022-2023 spike and the fall back to about `r sprintf("%.0f", latest_price)` PHP/kg by the latest month.
+
+Use the filter boxes above each column of the table to pick a province, region, croptype or year, and sort by **Yield (t/ha)** to find the lowest-yielding province-years. **Fertilizer, all grades** (`fert_all_grades`) is PSA's regional "All Grades" fertilizer total. Up to 2021 it mostly adds "Others" (in kg per hectare) to the four main grades (in 50-kg bags per hectare), and from 2022 it is the four main grades only, so it is not one consistent unit (report, Part A). The models use urea, in 50-kg bags per hectare.
+
+Row
+-------------------------------------
+
+### `r chip("data")` Search the data: one row per province, croptype and year `r chart_sub("2015-2024. Production in metric tons, area harvested in hectares; weather at the province capital; fertilizer is the region's average application rate.")` {.table-card}
 
 ```{r explore-table}
+# Two header rows: the group of each column (place, yield, inputs), then
+# the column name with its unit.
+table_columns <- c("Province", "Region", "Croptype", "Year",
+                   "Production (t)", "Area harvested (ha)", "Yield (t/ha)",
+                   "Rainfall (mm/year)", "Temperature (°C)", "Humidity (%)",
+                   "Fertilizer, all grades*")
+table_header <- tags$table(
+  class = "display",
+  tags$thead(
+    tags$tr(class = "dt-group",
+            tags$th(colspan = 4, "Place and year"),
+            tags$th(colspan = 3, topic_chip("yield", "Production and yield")),
+            tags$th(colspan = 4, topic_chip("input", "Weather and fertilizer inputs"))),
+    tags$tr(lapply(table_columns, tags$th))
+  )
+)
+
 analysis_data |>
   select(province, region_key, croptype, year, prod_annual, area_annual,
          yield_t_ha, rain_mm, temp_c, rh_pct, fert_all_grades) |>
-  datatable(filter = "top", rownames = FALSE,
-            options = list(pageLength = 10, scrollY = "300px")) |>
+  datatable(container = table_header, filter = "top", rownames = FALSE,
+            class = "display stripe hover",
+            options = list(pageLength = 10, lengthMenu = c(10, 25, 50, 100),
+                           scrollX = TRUE, autoWidth = FALSE,
+                           language = list(search = "Search all columns:"))) |>
   formatRound(c("prod_annual", "area_annual", "yield_t_ha", "rain_mm",
                 "temp_c", "rh_pct", "fert_all_grades"), digits = 2)
 ```
 
-### What this page shows
+> Sources: PSA OpenSTAT (D1, D5) and NASA POWER (D2). *Not one consistent unit across years; see "What this page shows" above.
 
-Gold points (yellow corn) sit well above grey points (white corn) at every rainfall level. Wetter province-years tend to have slightly higher white corn yields, a weak link, and for yellow corn the link is weaker still and not found by every test (report, Part C, Test 3). Croptype matters far more than rainfall. The price line shows the 2022-2023 spike and the fall back to about `r sprintf("%.0f", latest_price)` PHP/kg by the latest month. Use the filter boxes above each column of the table to pick a province, region, croptype or year, and sort by `yield_t_ha` to find the lowest-yielding province-years. `fert_all_grades` is PSA's regional "All Grades" fertilizer total. Up to 2021 it mostly adds "Others" (in kg per hectare) to the four main grades (in 50-kg bags per hectare), and from 2022 it is the four main grades only, so it is not one consistent unit (report, Part A). The models use urea, in 50-kg bags per hectare.
-
-Models
+Models {data-icon="fa-diagram-project"}
 =====================================
 
-Row {data-height=170}
+Row
 -------------------------------------
 
-### Regression: prediction error on the test set (RMSE, t/ha)
+### Models {.no-title .intro-card}
 
-```{r kpi-test-rmse}
-test_rmse <- regression_metrics |>
-  filter(data_set == "Test set") |>
-  pull(rmse)
-valueBox(round(test_rmse, 2), icon = "fa-ruler")
+```{r models-intro}
+page_intro("What goes with higher yield",
+           paste("Two models from the report: a linear regression of yield (Part D) and a",
+                 "logistic model of an above-national yield (Part F). The results are shown",
+                 "as the report saved them; nothing is refitted here."),
+           c("yield", "input", "model"))
 ```
 
-### Logistic model: test rows classified correctly
-
-```{r kpi-accuracy}
-test_accuracy <- logistic_metrics |>
-  filter(data_set == "Test set (2015-2024)") |>
-  pull(accuracy)
-valueBox(paste0(round(100 * test_accuracy, 1), "%"), icon = "fa-check")
-```
-
-### Logistic model: area under the ROC curve (AUC, test set)
-
-```{r kpi-auc}
-test_auc <- logistic_metrics |>
-  filter(data_set == "Test set (2015-2024)") |>
-  pull(auc)
-valueBox(round(test_auc, 3), icon = "fa-chart-line")
-```
-
-Row {data-height=420}
+Row
 -------------------------------------
 
-### Regression: effect of each predictor on yield (t/ha), holding the others constant
+### Model accuracy {.no-title .stats-card}
+
+```{r models-kpis}
+stat_strip(
+  cols = 3,
+  stat_tile("model", sprintf("%.2f", test_rmse), "t/ha",
+            "Regression: prediction error on the test set (RMSE)",
+            paste0("Test set, 2015-2024, ", test_rows, " province-years")),
+  stat_tile("model", paste0(round(100 * test_accuracy, 1), "%"), NULL,
+            "Logistic model: test rows classified correctly",
+            "Test set (2015-2024), 0.5 threshold"),
+  stat_tile("model", sprintf("%.3f", test_auc), NULL,
+            "Logistic model: area under the ROC curve (AUC, test set)",
+            "Test set (2015-2024)")
+)
+```
+
+Row
+-------------------------------------
+
+### The models in plain words {.prose data-width=5}
+
+- **What goes with higher yield.** Yellow corn yields about `r sprintf("%.2f", effect_yellow)` t/ha more than white corn under the same conditions. Each extra 50-kg bag of urea per hectare in a region's average rate goes with about `r sprintf("%.2f", effect_urea)` t/ha more yield. Rainfall and temperature show no significant effect once these are known. These are associations from regional fertilizer data, not proof that more fertilizer causes higher yield.
+- **How accurate the predictions are.** Predicted yields are typically off by about `r sprintf("%.1f", test_rmse)` t/ha.
+- **Spotting provinces above the national yield.** The logistic model labels `r sprintf("%.0f", 100 * test_accuracy)`% of test province-years correctly. It catches about `r sprintf("%.0f", 100 * logistic_metrics$sensitivity[1])`% of the provinces that are above the national yield, and correctly clears about `r sprintf("%.0f", 100 * logistic_metrics$specificity[1])`% of those that are not.
+- **Which error matters more.** For targeting support, the costlier error is a false "above": a struggling province labelled above the national yield may be skipped. That happened in `r confusion_matrix$Freq[confusion_matrix$Prediction == 1 & confusion_matrix$Reference == 0]` of the `r sum(confusion_matrix$Freq[confusion_matrix$Reference == 0])` below-national test rows. Use the model as a first screen, then confirm in the field.
+
+To try other values, open `whatif.Rmd` in RStudio and click **Run Document**: it predicts the yield and the chance of an above-national yield from the values you choose.
+
+### `r chip("input")` The most important predictors `r chart_sub("Absolute t value (regression) or z value (logistic); a longer bar means stronger evidence. Hover for the coefficient.")` {.plot-card .plot-tall data-width=7}
+
+```{r models-important-predictors, fig.height = 6}
+p_importance <- ggplot(important_predictors,
+                       aes(x = importance, y = reorder(label, importance),
+                           text = paste0("<b>", label, "</b><br>Importance: ",
+                                         sprintf("%.2f", importance),
+                                         "<br>Coefficient: ", round(estimate, 3)))) +
+  geom_col(fill = yield_color, width = 0.7) +
+  # The value at the end of each bar, set a little to the right of it.
+  geom_text(aes(x = importance + 0.045 * max(important_predictors$importance),
+                label = sprintf("%.1f", importance)), size = 3.6, color = ink) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
+  facet_wrap(~ model, ncol = 1, scales = "free_y") +
+  labs(x = "Importance (absolute t value or z value)", y = NULL) +
+  theme_dashboard() +
+  theme(panel.grid.major.y = element_blank())
+ggplotly(p_importance, tooltip = "text") |>
+  style_plot(margin_l = 8)
+```
+
+Row
+-------------------------------------
+
+### `r chip("yield")``r chip("input")` Regression: effect of each predictor on yield (t/ha), holding the others constant `r chart_sub("Linear regression, Part D; fitted on 2015-2024 province-years")` {data-width=4}
 
 ```{r models-regression-table}
 # The intercept is left out: it is not an effect of a predictor.
@@ -210,7 +512,7 @@ regression_coefficients |>
   knitr::kable()
 ```
 
-### Logistic model: odds ratio of each predictor for an above-national yield
+### `r chip("yield")``r chip("input")` Logistic model: odds ratio of each predictor for an above-national yield `r chart_sub("Logistic regression, Part F; 1 = above the national yield of the same croptype and year")` {data-width=5}
 
 ```{r models-odds-ratio-table}
 odds_ratios |>
@@ -223,7 +525,7 @@ odds_ratios |>
   knitr::kable()
 ```
 
-### Confusion matrix of the logistic model on the test set (0.5 threshold)
+### `r chip("model")` Confusion matrix of the logistic model on the test set (0.5 threshold) `r chart_sub("Rows: what the model predicted. Columns: what actually happened.")` {data-width=3}
 
 ```{r models-confusion-matrix}
 # Rows: what the model predicted. Columns: what actually happened.
@@ -236,88 +538,101 @@ confusion_matrix |>
   knitr::kable()
 ```
 
-Row {data-height=410}
--------------------------------------
-
-### The most important predictors (absolute t or z value; larger means stronger evidence)
-
-```{r models-important-predictors}
-p_importance <- ggplot(important_predictors,
-                       aes(x = importance, y = reorder(label, importance),
-                           text = paste("Coefficient:", round(estimate, 3)))) +
-  geom_col(fill = "goldenrod") +
-  facet_wrap(~ model) +
-  labs(x = "Importance (absolute t value or z value)", y = NULL)
-ggplotly(p_importance, tooltip = c("x", "text"))
-```
-
-### The models in plain words
-
-- **What goes with higher yield.** Yellow corn yields about `r sprintf("%.2f", regression_coefficients$estimate[regression_coefficients$term == "croptypeYellow Corn"])` t/ha more than white corn under the same conditions. Each extra 50-kg bag of urea per hectare in a region's average rate goes with about `r sprintf("%.2f", regression_coefficients$estimate[regression_coefficients$term == "fert_urea"])` t/ha more yield. Rainfall and temperature show no significant effect once these are known. These are associations from regional fertilizer data, not proof that more fertilizer causes higher yield.
-- **How accurate the predictions are.** Predicted yields are typically off by about `r sprintf("%.1f", test_rmse)` t/ha.
-- **Spotting provinces above the national yield.** The logistic model labels `r sprintf("%.0f", 100 * test_accuracy)`% of test province-years correctly. It catches about `r sprintf("%.0f", 100 * logistic_metrics$sensitivity[1])`% of the provinces that are above the national yield, and correctly clears about `r sprintf("%.0f", 100 * logistic_metrics$specificity[1])`% of those that are not.
-- **Which error matters more.** For targeting support, the costlier error is a false "above": a struggling province labelled above the national yield may be skipped. That happened in `r confusion_matrix$Freq[confusion_matrix$Prediction == 1 & confusion_matrix$Reference == 0]` of the `r sum(confusion_matrix$Freq[confusion_matrix$Reference == 0])` below-national test rows. Use the model as a first screen, then confirm in the field.
-
-To try other values, open `whatif.Rmd` in RStudio and click **Run Document**: it predicts the yield and the chance of an above-national yield from the values you choose.
-
-Forecast
+Forecast {data-icon="fa-chart-line"}
 =====================================
 
-Row {data-height=170}
+Row
 -------------------------------------
 
-### Forecast farmgate price, first month (PHP/kg)
+### Forecast {.no-title .intro-card}
 
-```{r kpi-forecast-first}
-first_month <- price_forecast |> slice_min(month)
-valueBox(round(first_month$forecast, 2), caption = paste("Forecast,", format(first_month$month, "%B %Y")),
-         icon = "fa-tag")
+```{r forecast-intro}
+page_intro("Where the farmgate price is heading",
+           paste0("A 12-month ARIMA forecast of the national farmgate price of yellow corn, ",
+                  format(first_month$month, "%B %Y"), " to ", format(last_month$month, "%B %Y"),
+                  ", with 80% and 95% intervals (report, Part H)."),
+           c("price"))
 ```
 
-### Forecast farmgate price, last month (PHP/kg)
-
-```{r kpi-forecast-last}
-last_month <- price_forecast |> slice_max(month)
-valueBox(round(last_month$forecast, 2), caption = paste("Forecast,", format(last_month$month, "%B %Y")),
-         icon = "fa-tag")
-```
-
-### 95% interval in the last month (PHP/kg)
-
-```{r kpi-forecast-interval}
-valueBox(paste(sprintf("%.2f", last_month$lower_95), "to", sprintf("%.2f", last_month$upper_95)),
-         caption = paste("95% interval,", format(last_month$month, "%B %Y")),
-         icon = "fa-arrows-alt-v")
-```
-
-Row {data-height=480}
+Row
 -------------------------------------
 
-### 12-month forecast of the yellow corn farmgate price, with 80% (darker) and 95% (lighter) intervals
+### Forecast values {.no-title .stats-card}
 
-```{r forecast-chart}
-# The prices since 2018 (black) and the forecast (gold line) with its two
-# intervals (bands).
+```{r forecast-kpis}
+stat_strip(
+  cols = 3,
+  stat_tile("price", sprintf("%.2f", first_month$forecast), "PHP/kg",
+            "Forecast farmgate price, first month",
+            paste("Forecast,", format(first_month$month, "%B %Y"))),
+  stat_tile("price", sprintf("%.2f", last_month$forecast), "PHP/kg",
+            "Forecast farmgate price, last month",
+            paste("Forecast,", format(last_month$month, "%B %Y"))),
+  stat_tile("price", paste(sprintf("%.2f", last_month$lower_95), "to",
+                           sprintf("%.2f", last_month$upper_95)), "PHP/kg",
+            "95% interval in the last month",
+            paste("95% interval,", format(last_month$month, "%B %Y")))
+)
+```
+
+Row
+-------------------------------------
+
+### `r chip("price")` 12-month forecast of the yellow corn farmgate price, with 80% (darker) and 95% (lighter) intervals `r chart_sub(paste0("Philippines, national average, PHP/kg. Observed prices since January 2018; forecast ", format(first_month$month, "%B %Y"), " to ", format(last_month$month, "%B %Y"), "."))` {.plot-card .plot-tall data-width=8}
+
+```{r forecast-chart, fig.height = 6}
+# The prices since 2018 (solid line) and the forecast (dashed line) with its
+# two intervals (bands). Line style and the legend tell them apart, not only
+# the color.
 recent_prices <- price_monthly |> filter(date >= as.Date("2018-01-01"))
+forecast_hover <- paste0("<b>", format(price_forecast$month, "%B %Y"), "</b>",
+                         "<br>Forecast: ", sprintf("%.2f", price_forecast$forecast), " PHP/kg",
+                         "<br>80% interval: ", sprintf("%.2f", price_forecast$lower_80), " to ",
+                         sprintf("%.2f", price_forecast$upper_80),
+                         "<br>95% interval: ", sprintf("%.2f", price_forecast$lower_95), " to ",
+                         sprintf("%.2f", price_forecast$upper_95))
 
-p_forecast <- ggplot() +
-  geom_ribbon(data = price_forecast,
-              aes(x = month, ymin = lower_95, ymax = upper_95),
-              fill = "goldenrod", alpha = 0.25) +
-  geom_ribbon(data = price_forecast,
-              aes(x = month, ymin = lower_80, ymax = upper_80),
-              fill = "goldenrod", alpha = 0.45) +
-  geom_line(data = recent_prices, aes(x = date, y = price_php_kg)) +
-  geom_line(data = price_forecast, aes(x = month, y = forecast),
-            color = "darkgoldenrod", linewidth = 1) +
-  labs(x = "Month", y = "Farmgate price (PHP/kg)")
-ggplotly(p_forecast)
+plot_ly() |>
+  add_ribbons(data = price_forecast, x = ~month, ymin = ~lower_95, ymax = ~upper_95,
+              name = "95% interval", line = list(width = 0),
+              fillcolor = paste0("rgba(", band_color, ", 0.22)"), hoverinfo = "skip") |>
+  add_ribbons(data = price_forecast, x = ~month, ymin = ~lower_80, ymax = ~upper_80,
+              name = "80% interval", line = list(width = 0),
+              fillcolor = paste0("rgba(", band_color, ", 0.45)"), hoverinfo = "skip") |>
+  add_lines(data = recent_prices, x = ~date, y = ~price_php_kg, name = "Observed price",
+            line = list(color = price_color, width = 2),
+            text = ~paste0("<b>", format(date, "%B %Y"), "</b><br>Observed: ",
+                           sprintf("%.2f", price_php_kg), " PHP/kg"),
+            hoverinfo = "text") |>
+  add_lines(data = price_forecast, x = ~month, y = ~forecast, name = "Forecast (ARIMA)",
+            line = list(color = ink, width = 2.5, dash = "dash"),
+            text = forecast_hover, hoverinfo = "text") |>
+  layout(xaxis = list(title = "Month", gridcolor = grid_color, zeroline = FALSE),
+         yaxis = list(title = "Farmgate price (PHP/kg)", gridcolor = grid_color, zeroline = FALSE),
+         shapes = list(list(type = "line", xref = "x", yref = "paper",
+                            x0 = first_month$month, x1 = first_month$month, y0 = 0, y1 = 1,
+                            line = list(color = ink_muted, width = 1, dash = "dot"))),
+         annotations = list(list(x = first_month$month, y = 1, xref = "x", yref = "paper",
+                                 text = "Forecast", showarrow = FALSE, xanchor = "left",
+                                 yanchor = "top", xshift = 6,
+                                 font = list(color = ink_muted, size = 12)))) |>
+  style_plot()
 ```
 
-Row {data-height=350}
+> Source: PSA OpenSTAT, Farm Price Survey (D3); forecast from the report, Part H.
+
+### The forecast in plain words {.prose data-width=4}
+
+The model (ARIMA) expects the yellow corn farmgate price to stay close to its `r format(max(price_monthly$date), "%B %Y")` level: `r sprintf("%.2f", first_month$forecast)` PHP/kg in `r format(first_month$month, "%B %Y")` and `r sprintf("%.2f", last_month$forecast)` PHP/kg in `r format(last_month$month, "%B %Y")`. The uncertainty grows every month. The 95% band is `r sprintf("%.2f", first_month$width_95)` PHP/kg wide in the first month and `r sprintf("%.2f", last_month$width_95)` PHP/kg wide by `r format(last_month$month, "%B %Y")` (`r sprintf("%.2f", last_month$lower_95)` to `r sprintf("%.2f", last_month$upper_95)`).
+
+Plan with the wider 95% band (the lighter one), not the single line or the 80% band, and update the forecast each month: in the 2025 test, most actual prices fell outside ARIMA's 80% band (report, Part H).
+
+ARIMA and the seasonal naive model were almost equally accurate on 2025 (see the accuracy table). ARIMA was kept for its lower RMSE and better-behaved errors, but it forecast every 2025 month too low.
+
+Row
 -------------------------------------
 
-### Forecast table (PHP/kg)
+### `r chip("price")` Forecast table (PHP/kg) `r chart_sub("Monthly forecast with its 80% and 95% intervals")` {data-width=6}
 
 ```{r forecast-table}
 price_forecast |>
@@ -328,7 +643,7 @@ price_forecast |>
   knitr::kable()
 ```
 
-### How the forecast model was chosen: errors on the 2025 test months
+### `r chip("model")` How the forecast model was chosen: errors on the 2025 test months `r chart_sub("Lower RMSE and MAPE mean a more accurate model on the months held out for testing")` {data-width=6}
 
 ```{r forecast-accuracy}
 forecast_accuracy |>
@@ -336,7 +651,3 @@ forecast_accuracy |>
             `RMSE (PHP/kg)` = round(rmse, 3), `MAPE (%)` = round(mape, 2)) |>
   knitr::kable()
 ```
-
-### The forecast in plain words
-
-The model (ARIMA) expects the yellow corn farmgate price to stay close to its `r format(max(price_monthly$date), "%B %Y")` level: `r sprintf("%.2f", first_month$forecast)` PHP/kg in `r format(first_month$month, "%B %Y")` and `r sprintf("%.2f", last_month$forecast)` PHP/kg in `r format(last_month$month, "%B %Y")`. The uncertainty grows every month. The 95% band is `r sprintf("%.2f", first_month$width_95)` PHP/kg wide in the first month and `r sprintf("%.2f", last_month$width_95)` PHP/kg wide by `r format(last_month$month, "%B %Y")` (`r sprintf("%.2f", last_month$lower_95)` to `r sprintf("%.2f", last_month$upper_95)`). Plan with the wider 95% band (the lighter one), not the single line or the 80% band, and update the forecast each month: in the 2025 test, most actual prices fell outside ARIMA's 80% band (report, Part H). ARIMA and the seasonal naive model were almost equally accurate on 2025 (see the accuracy table). ARIMA was kept for its lower RMSE and better-behaved errors, but it forecast every 2025 month too low.
