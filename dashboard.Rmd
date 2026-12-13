@@ -99,13 +99,22 @@ effect_urea <- regression_coefficients$estimate[regression_coefficients$term == 
 croptype_colors <- c("White Corn" = "grey60", "Yellow Corn" = "goldenrod")
 croptype_shapes <- c("White Corn" = 16, "Yellow Corn" = 17)   # circle, triangle
 
-# Colors of the design system (assets/dashboard.css).
-ink <- "#16241b"
-ink_muted <- "#44544a"
-grid_color <- "#e6dfcc"
-price_color <- "#a4471f"      # prices
-yield_color <- "#2f6b2a"      # yields
-band_color <- "218, 165, 32"  # goldenrod, for the forecast intervals
+# Colors of the design system (assets/dashboard.css): warm off-white text
+# and quiet lines on the deep forest cards, so each chart matches its card.
+ink <- "#f2efe6"              # --text: titles, values, the forecast line
+ink_muted <- "#c3c9bc"        # --text-2: tick labels, legend, notes
+grid_color <- "#23392b"       # gridlines, faint on the card
+axis_color <- "#3b5444"       # axis lines and ticks
+tooltip_bg <- "#05110a"       # hover boxes: darker than the card,
+tooltip_border <- "#4f6e5a"   # with a thin border so they stand apart
+# Every price series is the price of yellow corn, so it takes the yellow
+# corn color, the same as in the scatter plot.
+price_color <- croptype_colors[["Yellow Corn"]]
+bar_color <- "#8fc27a"        # predictor importance
+# Forecast intervals: the wider 95% band is the lighter one, the 80% band
+# inside it is darker, as the chart title and the text say.
+band_95 <- "rgba(240, 220, 165, 0.45)"
+band_80 <- "rgba(122, 88, 18, 0.95)"
 
 # Topic chips: yields, production inputs, prices, models and data. Each has
 # an icon and a word, so the topic never depends on color alone.
@@ -148,13 +157,16 @@ page_intro <- function(title, text, topics) {
                    lapply(topics, function(t) tags$li(topic_chip(t)))))
 }
 
-# A light ggplot2 theme that matches the cards; ggplotly() carries it over.
+# A dark ggplot2 theme that matches the cards; ggplotly() carries it over.
 theme_dashboard <- function() {
   theme_minimal(base_size = 13) +
     theme(panel.grid.major = element_line(color = grid_color, linewidth = 0.4),
           panel.grid.minor = element_blank(),
           axis.text = element_text(color = ink_muted),
           axis.title = element_text(color = ink),
+          axis.ticks = element_blank(),
+          legend.text = element_text(color = ink_muted),
+          legend.title = element_text(color = ink),
           strip.text = element_text(color = ink, face = "bold", hjust = 0),
           plot.background = element_rect(fill = "transparent", color = NA),
           panel.background = element_rect(fill = "transparent", color = NA))
@@ -165,19 +177,33 @@ style_plot <- function(p, legend_title = NULL, margin_l = 60) {
     layout(font = list(family = "'Source Sans 3', 'Source Sans Pro', system-ui, sans-serif",
                        size = 13, color = ink),
            paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)",
-           hoverlabel = list(bgcolor = "#0c2116", bordercolor = "#0c2116",
-                             font = list(color = "#eef2ea", size = 13,
+           hoverlabel = list(bgcolor = tooltip_bg, bordercolor = tooltip_border, align = "left",
+                             font = list(color = ink, size = 13,
                                          family = "'Source Sans 3', system-ui, sans-serif")),
            legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom",
-                         title = list(text = legend_title %||% "", font = list(size = 13)),
-                         font = list(size = 13)),
-           xaxis = list(title = list(font = list(size = 14)), tickfont = list(size = 12)),
-           yaxis = list(title = list(font = list(size = 14)), tickfont = list(size = 12)),
+                         bgcolor = "rgba(0,0,0,0)",
+                         title = list(text = legend_title %||% "", font = list(size = 13, color = ink)),
+                         font = list(size = 13, color = ink_muted)),
+           xaxis = list(title = list(font = list(size = 14, color = ink))),
+           yaxis = list(title = list(font = list(size = 14, color = ink))),
+           modebar = list(bgcolor = "rgba(0,0,0,0)", color = ink_muted, activecolor = "#cfeaa0"),
            margin = list(l = margin_l, r = 16, t = 36, b = 56)) |>
     config(displaylogo = FALSE, responsive = TRUE,
            modeBarButtonsToRemove = c("lasso2d", "select2d", "autoScale2d",
                                       "hoverCompareCartesian", "hoverClosestCartesian",
-                                      "toggleSpikelines"))
+                                      "toggleSpikelines")) |>
+    style_axes()
+}
+# ggplotly() makes one pair of axes per facet (xaxis2, yaxis2, ...), so give
+# every axis the same tick labels and quiet lines, and room for its labels.
+style_axes <- function(p) {
+  p <- plotly_build(p)
+  axis_style <- list(automargin = TRUE, tickfont = list(size = 12, color = ink_muted),
+                     gridcolor = grid_color, linecolor = axis_color, zerolinecolor = axis_color)
+  for (axis in grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)) {
+    p$x$layout[[axis]] <- modifyList(p$x$layout[[axis]] %||% list(), axis_style)
+  }
+  p
 }
 ```
 
@@ -196,7 +222,6 @@ tags$section(
   # page does not shift when it loads. It is decorative, so alt is empty.
   tags$img(class = "hero-photo", src = "assets/hero-cornfield.webp", alt = "",
            width = "1920", height = "1080", decoding = "async", fetchpriority = "high"),
-  tags$p(class = "hero-credit", "AI-generated image of a cornfield"),
   tags$div(
     class = "hero-inner",
     tags$p(class = "hero-eyebrow",
@@ -355,7 +380,7 @@ p_scatter <- ggplot(analysis_data,
                         text = paste0("<b>", province, ", ", year, "</b><br>", croptype,
                                       "<br>Rainfall: ", scales::comma(rain_mm, accuracy = 1), " mm",
                                       "<br>Yield: ", sprintf("%.2f", yield_t_ha), " t/ha"))) +
-  geom_point(alpha = 0.6, size = 2) +
+  geom_point(alpha = 0.7, size = 2) +
   scale_color_manual(values = croptype_colors) +
   scale_shape_manual(values = croptype_shapes) +
   scale_x_continuous(labels = scales::comma) +
@@ -492,7 +517,7 @@ p_importance <- ggplot(important_predictors,
                            text = paste0("<b>", label, "</b><br>Importance: ",
                                          sprintf("%.2f", importance),
                                          "<br>Coefficient: ", round(estimate, 3)))) +
-  geom_col(fill = yield_color, width = 0.7) +
+  geom_col(fill = bar_color, width = 0.7) +
   # The value at the end of each bar, set a little to the right of it.
   geom_text(aes(x = importance + 0.045 * max(important_predictors$importance),
                 label = sprintf("%.1f", importance)), size = 3.6, color = ink) +
@@ -604,10 +629,10 @@ forecast_hover <- paste0("<b>", format(price_forecast$month, "%B %Y"), "</b>",
 plot_ly() |>
   add_ribbons(data = price_forecast, x = ~month, ymin = ~lower_95, ymax = ~upper_95,
               name = "95% interval", line = list(width = 0),
-              fillcolor = paste0("rgba(", band_color, ", 0.22)"), hoverinfo = "skip") |>
+              fillcolor = band_95, hoverinfo = "skip") |>
   add_ribbons(data = price_forecast, x = ~month, ymin = ~lower_80, ymax = ~upper_80,
               name = "80% interval", line = list(width = 0),
-              fillcolor = paste0("rgba(", band_color, ", 0.45)"), hoverinfo = "skip") |>
+              fillcolor = band_80, hoverinfo = "skip") |>
   add_lines(data = recent_prices, x = ~date, y = ~price_php_kg, name = "Observed price",
             line = list(color = price_color, width = 2),
             text = ~paste0("<b>", format(date, "%B %Y"), "</b><br>Observed: ",
