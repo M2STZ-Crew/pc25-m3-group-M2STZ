@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group M2STZ: Marcella, Justine S.; Moral, Justine Carlo R.; Setenta, Kurt Danielle P.; Tavera, Rhence Bryan E.; Zarate, Kurt Russel B." />
 
-<meta name="date" content="2026-12-12" />
+<meta name="date" content="2026-12-13" />
 
 <title>Industry Analytics &amp; Predictive Dashboard: Yield Gaps, Inputs and Prices in Philippine Corn Production</title>
 
@@ -1629,7 +1629,7 @@ Philippines)</h3>
 <h4 class="author">Group M2STZ: Marcella, Justine S.; Moral, Justine
 Carlo R.; Setenta, Kurt Danielle P.; Tavera, Rhence Bryan E.; Zarate,
 Kurt Russel B.</h4>
-<h4 class="date">December 12, 2026</h4>
+<h4 class="date">December 13, 2026</h4>
 
 </div>
 
@@ -1660,12 +1660,25 @@ island groups. This report asks where yields are low, what goes with
 higher yields, and where the farmgate price of yellow corn is heading.
 It is written for the Department of Agriculture’s corn program planners
 at the national and regional levels.</p>
-<p><strong>Data.</strong> We combined five public datasets: corn
-production and area harvested by province from the Philippine Statistics
-Authority (PSA) for 2015-2024, plus 2010-2014 to check the models in
-other years; rainfall and temperature at each province capital from NASA
-POWER; the monthly farmgate price of yellow corn from PSA; and regional
-fertilizer use on corn from PSA.</p>
+<p><strong>Data.</strong> We combined five public datasets:</p>
+<ul>
+<li><strong>Corn production, 2015-2024 (D1, Philippine Statistics
+Authority, PSA):</strong> the production and harvested area of white and
+yellow corn in each province and year, from which we computed
+yield.</li>
+<li><strong>Weather (D2, NASA POWER and OCHA):</strong> the yearly
+rainfall, temperature and humidity at each province capital, located
+with OCHA’s list of capital coordinates.</li>
+<li><strong>Farmgate price (D3, PSA):</strong> the monthly national
+price that farmers receive for yellow corn, from January 2010 to
+December 2025.</li>
+<li><strong>Corn production, 2010-2014 (D4, PSA):</strong> the same
+production and area figures for five earlier years, used only to check
+whether the models also hold in other years.</li>
+<li><strong>Fertilizer use (D5, PSA):</strong> how much of each type of
+fertilizer corn farmers in each region apply per hectare,
+2010-2024.</li>
+</ul>
 <p><strong>Key findings.</strong></p>
 <ol style="list-style-type: decimal">
 <li><strong>Yellow corn yields almost twice as much as white
@@ -8379,13 +8392,16 @@ lowest MAPE is Seasonal naive (MAPE = 13.39%).</p>
 # and seasonal naive), which RMSE and MAPE rank differently.
 # Mean error = actual minus forecast, so a positive value means the model
 # forecast too low. Coverage = how many of the 12 actual 2025 prices fall
-# inside the model&#39;s 95% prediction interval. The Ljung-Box p-value checks
-# the residuals of each model on the training period (checkresiduals()).
+# inside the model&#39;s 80% and 95% prediction intervals. The Ljung-Box
+# p-value checks the residuals of each model on the training period
+# (checkresiduals()).
 test_forecasts &lt;- list(forecast_snaive, forecast_ets, forecast_arima)
 h_model_choice &lt;- tibble(
   model = model_accuracy$model,
   mean_error = sapply(test_forecasts, function(f) mean(price_test - f$mean)),
   months_under_forecast = sapply(test_forecasts, function(f) sum(price_test &gt; f$mean)),
+  coverage_80 = sapply(test_forecasts, function(f)
+    sum(price_test &gt;= f$lower[, &quot;80%&quot;] &amp; price_test &lt;= f$upper[, &quot;80%&quot;])),
   coverage_95 = sapply(test_forecasts, function(f)
     sum(price_test &gt;= f$lower[, &quot;95%&quot;] &amp; price_test &lt;= f$upper[, &quot;95%&quot;])),
   ljung_box_p = sapply(test_forecasts, function(f) {
@@ -8398,6 +8414,7 @@ h_model_choice |&gt;
   mutate(ljung_box_p = p_value_text(ljung_box_p)) |&gt;
   kable(digits = 3,
         col.names = c(&quot;Model&quot;, &quot;Mean error (PHP/kg)&quot;, &quot;Months forecast too low (of 12)&quot;,
+                      &quot;Actual prices inside the 80% interval (of 12)&quot;,
                       &quot;Actual prices inside the 95% interval (of 12)&quot;,
                       &quot;Ljung-Box p-value (training residuals)&quot;),
         caption = &quot;Bias, interval coverage and residual check of the three models, 2025 test months&quot;)</code></pre>
@@ -8405,17 +8422,19 @@ h_model_choice |&gt;
 <caption>Bias, interval coverage and residual check of the three models,
 2025 test months</caption>
 <colgroup>
-<col width="9%" />
-<col width="13%" />
-<col width="21%" />
-<col width="30%" />
-<col width="25%" />
+<col width="7%" />
+<col width="10%" />
+<col width="16%" />
+<col width="23%" />
+<col width="23%" />
+<col width="19%" />
 </colgroup>
 <thead>
 <tr class="header">
 <th align="left">Model</th>
 <th align="right">Mean error (PHP/kg)</th>
 <th align="right">Months forecast too low (of 12)</th>
+<th align="right">Actual prices inside the 80% interval (of 12)</th>
 <th align="right">Actual prices inside the 95% interval (of 12)</th>
 <th align="left">Ljung-Box p-value (training residuals)</th>
 </tr>
@@ -8425,6 +8444,7 @@ h_model_choice |&gt;
 <td align="left">Seasonal naive</td>
 <td align="right">-0.597</td>
 <td align="right">6</td>
+<td align="right">6</td>
 <td align="right">11</td>
 <td align="left">&lt; 0.001</td>
 </tr>
@@ -8432,6 +8452,7 @@ h_model_choice |&gt;
 <td align="left">ETS</td>
 <td align="right">2.326</td>
 <td align="right">12</td>
+<td align="right">2</td>
 <td align="right">7</td>
 <td align="left">0.295</td>
 </tr>
@@ -8439,6 +8460,7 @@ h_model_choice |&gt;
 <td align="left">ARIMA</td>
 <td align="right">2.093</td>
 <td align="right">12</td>
+<td align="right">4</td>
 <td align="right">10</td>
 <td align="left">0.280</td>
 </tr>
@@ -8631,10 +8653,6 @@ kable(h_test_months, digits = 2,
 </tr>
 </tbody>
 </table>
-<pre class="r"><code># The same 80% check for the seasonal naive model, for the comparison in the
-# text below.
-snaive_inside_80 &lt;- sum(price_test &gt;= forecast_snaive$lower[, &quot;80%&quot;] &amp;
-                          price_test &lt;= forecast_snaive$upper[, &quot;80%&quot;])</code></pre>
 <p><strong>We choose ARIMA, with RMSE as the main criterion. The
 decision should be stated as a close call.</strong></p>
 <p>ARIMA has the lowest RMSE (2.195 PHP/kg) and seasonal naive the
@@ -9210,7 +9228,7 @@ handled with robust SEs.</li>
 <ul>
 <li>The 95% forecast interval is 8.29 PHP/kg wide by December 2026.</li>
 <li>The model was tested on only 12 months, and the seasonal naive model
-was statistically just as accurate. In those months its 80% interval
+was statistically just as accurate. In those months ARIMA’s 80% interval
 held only 4 of the 12 actual prices.</li>
 <li>The model uses past prices only. It cannot anticipate import policy,
 typhoons or feed demand.</li>

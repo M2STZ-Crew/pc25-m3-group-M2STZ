@@ -99,7 +99,13 @@ source(here("scripts", "01_cleaning.R"))
 
 Corn is grown in almost every Philippine province, yet yields differ widely between provinces, between white and yellow corn, and between island groups. This report asks where yields are low, what goes with higher yields, and where the farmgate price of yellow corn is heading. It is written for the Department of Agriculture's corn program planners at the national and regional levels.
 
-**Data.** We combined five public datasets: corn production and area harvested by province from the Philippine Statistics Authority (PSA) for 2015-2024, plus 2010-2014 to check the models in other years; rainfall and temperature at each province capital from NASA POWER; the monthly farmgate price of yellow corn from PSA; and regional fertilizer use on corn from PSA.
+**Data.** We combined five public datasets:
+
+- **Corn production, 2015-2024 (D1, Philippine Statistics Authority, PSA):** the production and harvested area of white and yellow corn in each province and year, from which we computed yield.
+- **Weather (D2, NASA POWER and OCHA):** the yearly rainfall, temperature and humidity at each province capital, located with OCHA's list of capital coordinates.
+- **Farmgate price (D3, PSA):** the monthly national price that farmers receive for yellow corn, from `r format(min(price_monthly$date), "%B %Y")` to `r format(max(price_monthly$date), "%B %Y")`.
+- **Corn production, 2010-2014 (D4, PSA):** the same production and area figures for five earlier years, used only to check whether the models also hold in other years.
+- **Fertilizer use (D5, PSA):** how much of each type of fertilizer corn farmers in each region apply per hectare, 2010-2024.
 
 **Key findings.**
 
@@ -1946,13 +1952,16 @@ The model with the lowest test-set RMSE is **`r best_model_name`** (`r model_acc
 # and seasonal naive), which RMSE and MAPE rank differently.
 # Mean error = actual minus forecast, so a positive value means the model
 # forecast too low. Coverage = how many of the 12 actual 2025 prices fall
-# inside the model's 95% prediction interval. The Ljung-Box p-value checks
-# the residuals of each model on the training period (checkresiduals()).
+# inside the model's 80% and 95% prediction intervals. The Ljung-Box
+# p-value checks the residuals of each model on the training period
+# (checkresiduals()).
 test_forecasts <- list(forecast_snaive, forecast_ets, forecast_arima)
 h_model_choice <- tibble(
   model = model_accuracy$model,
   mean_error = sapply(test_forecasts, function(f) mean(price_test - f$mean)),
   months_under_forecast = sapply(test_forecasts, function(f) sum(price_test > f$mean)),
+  coverage_80 = sapply(test_forecasts, function(f)
+    sum(price_test >= f$lower[, "80%"] & price_test <= f$upper[, "80%"])),
   coverage_95 = sapply(test_forecasts, function(f)
     sum(price_test >= f$lower[, "95%"] & price_test <= f$upper[, "95%"])),
   ljung_box_p = sapply(test_forecasts, function(f) {
@@ -1965,6 +1974,7 @@ h_model_choice |>
   mutate(ljung_box_p = p_value_text(ljung_box_p)) |>
   kable(digits = 3,
         col.names = c("Model", "Mean error (PHP/kg)", "Months forecast too low (of 12)",
+                      "Actual prices inside the 80% interval (of 12)",
                       "Actual prices inside the 95% interval (of 12)",
                       "Ljung-Box p-value (training residuals)"),
         caption = "Bias, interval coverage and residual check of the three models, 2025 test months")
@@ -2006,11 +2016,6 @@ kable(h_test_months, digits = 2,
       col.names = c("Month (2025)", "Actual (PHP/kg)", "ARIMA forecast (PHP/kg)",
                     "Error (PHP/kg)", "Error (%)", "Inside 80% interval", "Inside 95% interval"),
       caption = "ARIMA forecast errors in the 2025 test months")
-
-# The same 80% check for the seasonal naive model, for the comparison in the
-# text below.
-snaive_inside_80 <- sum(price_test >= forecast_snaive$lower[, "80%"] &
-                          price_test <= forecast_snaive$upper[, "80%"])
 ```
 
 **We choose ARIMA, with RMSE as the main criterion. The decision should be stated as a close call.**
@@ -2021,7 +2026,7 @@ We give priority to RMSE, and therefore to ARIMA, for three reasons:
 
 1. **The decision is made in pesos.** RMSE is in PHP/kg, the unit of the budget. The price stays between `r sprintf("%.2f", min(price_monthly$price_php_kg))` and `r sprintf("%.2f", max(price_monthly$price_php_kg))` PHP/kg, so MAPE's main advantage, comparing series on different scales, is not needed.
 2. **Large misses are what hurt a budget.** RMSE penalizes them more than small ones, while MAPE weighs all errors equally.
-3. **ARIMA's residuals behave like white noise; the seasonal naive residuals do not.** ARIMA's residuals pass the Ljung-Box test (see below), while the seasonal naive residuals are strongly autocorrelated (table above), so the seasonal naive model leaves predictable structure unexplained. This is an argument from the training years, not from 2025: in the 2025 test months, ARIMA's prediction intervals did worse. Its 80% interval held `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices, against `r snaive_inside_80` for seasonal naive, and its 95% interval held `r sum(h_test_months$inside_95)`, against `r h_model_choice$coverage_95[1]` (tables above). The seasonal naive model's 2025 errors also depend on a single unusual month: it repeated June 2024's `r sprintf("%.2f", price_jun_2024)` PHP/kg for June 2025, a price that fell to `r sprintf("%.2f", price_jul_2024)` PHP/kg the following month.
+3. **ARIMA's residuals behave like white noise; the seasonal naive residuals do not.** ARIMA's residuals pass the Ljung-Box test (see below), while the seasonal naive residuals are strongly autocorrelated (table above), so the seasonal naive model leaves predictable structure unexplained. This is an argument from the training years, not from 2025: in the 2025 test months, ARIMA's prediction intervals did worse. Its 80% interval held `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices, against `r h_model_choice$coverage_80[1]` for seasonal naive, and its 95% interval held `r sum(h_test_months$inside_95)`, against `r h_model_choice$coverage_95[1]` (tables above). The seasonal naive model's 2025 errors also depend on a single unusual month: it repeated June 2024's `r sprintf("%.2f", price_jun_2024)` PHP/kg for June 2025, a price that fell to `r sprintf("%.2f", price_jul_2024)` PHP/kg the following month.
 
 **A caveat to state in the defense.** ARIMA under-forecast every month of 2025 (mean error +`r sprintf("%.2f", h_model_choice$mean_error[3])` PHP/kg; actual price minus forecast), because prices recovered faster than a random-walk-like model expects. We therefore present its forecast as a central value with an interval, not as a point prediction.
 
@@ -2219,7 +2224,7 @@ lowest_urea_2024 <- fert_region_year |>
   - The logistic threshold did not transfer well to 2010-2014.
 - **Forecast uncertainty.**
   - The 95% forecast interval is `r sprintf("%.2f", forecast_table$width_95[12])` PHP/kg wide by `r format(forecast_table$month[12], "%B %Y")`.
-  - The model was tested on only `r length(price_test)` months, and the seasonal naive model was statistically just as accurate. In those months its 80% interval held only `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices.
+  - The model was tested on only `r length(price_test)` months, and the seasonal naive model was statistically just as accurate. In those months ARIMA's 80% interval held only `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices.
   - The model uses past prices only. It cannot anticipate import policy, typhoons or feed demand.
 
 ## Future work
