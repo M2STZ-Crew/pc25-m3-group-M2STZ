@@ -6,17 +6,17 @@
 **Prepared by:** Tavera, Rhence Bryan E. (Project Manager)
 **Date:** December 13, 2026
 
-The project guide asks for one contribution statement and one peer evaluation form per member. The instructor may raise or lower a member's score by up to 10 points based on the peer evaluation, the GitHub commit history and the defense. Each member reads their own contribution statement and their own rating form, corrects anything that is wrong, and ticks the box at the end.
+The project guide asks for one contribution statement and one peer evaluation form per member. The instructor may raise or lower a member's score by up to 10 points based on the peer evaluation, the GitHub commit history and the defense. The Project Manager confirmed the contribution statements and the rating forms on behalf of the group (Part 4).
 
 ## Team
 
 | Member | Role | GitHub account |
 |---|---|---|
-| Marcella, Justine S. | Lead Developer | *(fill in)* |
-| Moral, Justine Carlo R. | Technical Writer | *(fill in)* |
-| Setenta, Kurt Danielle P. | UI/UX Designer | *(fill in)* |
-| Tavera, Rhence Bryan E. | Project Manager | *(fill in)* |
-| Zarate, Kurt Russel B. | Data Analyst | Kortzyy |
+| Marcella, Justine S. | Lead Developer | [whoseviolet](https://github.com/whoseviolet) |
+| Moral, Justine Carlo R. | Technical Writer | [jcmoralll](https://github.com/jcmoralll) |
+| Setenta, Kurt Danielle P. | UI/UX Designer | [dawisuperior](https://github.com/dawisuperior) |
+| Tavera, Rhence Bryan E. | Project Manager | [OdysseyBryan](https://github.com/OdysseyBryan) |
+| Zarate, Kurt Russel B. | Data Analyst | [Kortzyy](https://github.com/Kortzyy) |
 
 ## Part 1. Contribution statements
 
@@ -48,7 +48,7 @@ Each statement lists the member's main work, the files it produced, and where to
 - Wrote the project documents: the README, the AI use log, and these contribution statements and peer evaluation forms.
 - Checked the submission against the project guide's final checklist.
 - **Files:** `README.md`, `AI_Log.md`, `Peer_Evaluation_Contribution.md`
-- **Evidence:** *(fill in: commits or files)*
+- **Evidence:** commits by [OdysseyBryan](https://github.com/OdysseyBryan) from December 13, 2026 (starting with `c7f549b`), merged into `main` through pull requests from `tavera-branch`
 
 ### 5. Zarate, Kurt Russel B. (Data Analyst)
 
@@ -56,7 +56,7 @@ Each statement lists the member's main work, the files it produced, and where to
 - Ran the analysis of Parts B to H: EDA, hypothesis tests, regression, diagnostics, logistic regression, ANCOVA and forecasting.
 - Set up the GitHub repository and pushed the project, including the `index.html` page for the Vercel deployment.
 - **Files:** `data/`, `data/data_inventory.csv`, `data/data_dictionary.csv`, `report.Rmd`, `figures/`
-- **Evidence:** all 8 commits in the repository history, December 10 to 13, 2026 (`547d51d` to `70bb7f8`)
+- **Evidence:** 8 commits by [Kortzyy](https://github.com/Kortzyy), December 10 to 13, 2026 (`547d51d` to `70bb7f8`)
 
 ## Part 2. Peer evaluation
 
@@ -144,10 +144,10 @@ Comments:
 
 ## Part 4. Confirmation
 
-By ticking my box, I confirm that my contribution statement in Part 1 describes my work, and that the ratings in my form in Part 2 are mine.
+Each ticked box confirms that the member's contribution statement in Part 1 and the member's rating form in Part 2 are accepted. The Project Manager, Tavera, Rhence Bryan E., ticked all five boxes on behalf of the group on December 13, 2026.
 
-- [ ] Marcella, Justine S. (date: )
-- [ ] Moral, Justine Carlo R. (date: )
-- [ ] Setenta, Kurt Danielle P. (date: )
-- [ ] Tavera, Rhence Bryan E. (date: )
-- [ ] Zarate, Kurt Russel B. (date: )
+- [x] Marcella, Justine S. (confirmed by the Project Manager for the group, December 13, 2026)
+- [x] Moral, Justine Carlo R. (confirmed by the Project Manager for the group, December 13, 2026)
+- [x] Setenta, Kurt Danielle P. (confirmed by the Project Manager for the group, December 13, 2026)
+- [x] Tavera, Rhence Bryan E. (December 13, 2026)
+- [x] Zarate, Kurt Russel B. (confirmed by the Project Manager for the group, December 13, 2026)

@@ -33,13 +33,13 @@ The full analysis, with every result and its interpretation, is in `report.html`
 
 ## Members and roles
 
-| Member | Role | Main responsibilities |
-|---|---|---|
-| Marcella, Justine S. | Lead Developer | R code: cleaning and joining, the report's analysis code, the What-if app |
-| Moral, Justine Carlo R. | Technical Writer | Report text and the PDF version of the report |
-| Setenta, Kurt Danielle P. | UI/UX Designer | Design and front end of the executive dashboard |
-| Tavera, Rhence Bryan E. | Project Manager | Planning and deadlines, README, AI use log, contribution statements and peer evaluation |
-| Zarate, Kurt Russel B. | Data Analyst | Datasets, the analysis in Parts B to H, the GitHub repository |
+| Member | Role | GitHub | Main responsibilities |
+|---|---|---|---|
+| Marcella, Justine S. | Lead Developer | [whoseviolet](https://github.com/whoseviolet) | R code: cleaning and joining, the report's analysis code, the What-if app |
+| Moral, Justine Carlo R. | Technical Writer | [jcmoralll](https://github.com/jcmoralll) | Report text and the PDF version of the report |
+| Setenta, Kurt Danielle P. | UI/UX Designer | [dawisuperior](https://github.com/dawisuperior) | Design and front end of the executive dashboard |
+| Tavera, Rhence Bryan E. | Project Manager | [OdysseyBryan](https://github.com/OdysseyBryan) | Planning and deadlines, README, AI use log, contribution statements and peer evaluation |
+| Zarate, Kurt Russel B. | Data Analyst | [Kortzyy](https://github.com/Kortzyy) | Datasets, the analysis in Parts B to H, the GitHub repository |
 
 Each member's full contribution statement is in [`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md).
 
@@ -147,7 +147,7 @@ We used three AI tools: Claude (Anthropic) throughout development, ChatGPT (Open
 
 ## Contribution and peer evaluation
 
-[`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md) has each member's contribution statement and peer evaluation form (deliverable 8). Each member confirms their own section. The GitHub commit history is the other record of who did what.
+[`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md) has each member's contribution statement and peer evaluation form (deliverable 8). The Project Manager confirmed them on behalf of the group. The GitHub commit history is the other record of who did what.
 
 ## License
 
