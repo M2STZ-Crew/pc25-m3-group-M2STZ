@@ -141,7 +141,7 @@ Move one slider at a time to see how much each input changes the result. The ure
 
 **What these numbers cannot tell you.** They are associations from 2015-2024 data, not promises. Raising urea in the model does not mean that applying more fertilizer on a farm will add the same yield. Fertilizer here is a *regional* average, and weather is measured at the province capital. The models know nothing about seed, irrigation, soil, pests or typhoons. The sliders stop at the lowest and highest values in the data, because predictions outside that range are not reliable.
 
-### The values you chose
+### The values you chose {.table-card .table-fill}
 
 ```{r chosen-values}
 # digits = 1 shows temperature and urea with 1 decimal; rainfall is a whole

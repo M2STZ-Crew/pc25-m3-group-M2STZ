@@ -192,6 +192,11 @@ Row
 ```{r overview-hero}
 tags$section(
   class = "hero has-photo", `aria-labelledby` = "hero-title",
+  # The photo sits behind the text; its size is reserved by the hero, so the
+  # page does not shift when it loads. It is decorative, so alt is empty.
+  tags$img(class = "hero-photo", src = "assets/hero-cornfield.webp", alt = "",
+           width = "1920", height = "1080", decoding = "async", fetchpriority = "high"),
+  tags$p(class = "hero-credit", "AI-generated image of a cornfield"),
   tags$div(
     class = "hero-inner",
     tags$p(class = "hero-eyebrow",
@@ -288,11 +293,11 @@ tagList(
 Row
 -------------------------------------
 
-### The problem {.prose data-width=5}
+### The problem {.prose .section-start data-width=5}
 
 Corn yields per hectare differ widely between provinces, croptypes and island groups. Yellow corn in the Visayas yields far less than in Luzon. Planners need to know where yields are lowest, what goes with higher yields, and what the yellow corn farmgate price is likely to be in 2026, so that support reaches the provinces that need it.
 
-### Data sources {.prose data-width=7}
+### Data sources {.prose .section-start data-width=7}
 
 <ul class="source-list">
 <li><span class="source-id">D1</span><span>PSA OpenSTAT, corn production and area harvested by province, 2015-2024</span></li>
@@ -416,10 +421,14 @@ table_header <- tags$table(
 analysis_data |>
   select(province, region_key, croptype, year, prod_annual, area_annual,
          yield_t_ha, rain_mm, temp_c, rh_pct, fert_all_grades) |>
+  # The table keeps its natural height (fillContainer = FALSE) and scrolls
+  # sideways inside its own box (div.dt-scroll), so the search box, page
+  # length and page buttons stay in place on a phone.
   datatable(container = table_header, filter = "top", rownames = FALSE,
-            class = "display stripe hover",
+            class = "display stripe hover", fillContainer = FALSE,
             options = list(pageLength = 10, lengthMenu = c(10, 25, 50, 100),
-                           scrollX = TRUE, autoWidth = FALSE,
+                           autoWidth = FALSE, searchDelay = 0,  # results follow each keystroke
+                           dom = '<"dt-controls"lf>r<"dt-scroll"t><"dt-controls dt-controls-bottom"ip>',
                            language = list(search = "Search all columns:"))) |>
   formatRound(c("prod_annual", "area_annual", "yield_t_ha", "rain_mm",
                 "temp_c", "rh_pct", "fert_all_grades"), digits = 2)
@@ -499,7 +508,7 @@ ggplotly(p_importance, tooltip = "text") |>
 Row
 -------------------------------------
 
-### `r chip("yield")``r chip("input")` Regression: effect of each predictor on yield (t/ha), holding the others constant `r chart_sub("Linear regression, Part D; fitted on 2015-2024 province-years")` {data-width=4}
+### `r chip("yield")``r chip("input")` Regression: effect of each predictor on yield (t/ha), holding the others constant `r chart_sub("Linear regression, Part D; fitted on 2015-2024 province-years")` {.table-card data-width=4}
 
 ```{r models-regression-table}
 # The intercept is left out: it is not an effect of a predictor.
@@ -509,10 +518,10 @@ regression_coefficients |>
   transmute(Predictor = label,
             `Effect on yield (t/ha)` = round(estimate, 3),
             `p-value` = if_else(pr_t < 0.001, "< 0.001", sprintf("%.3f", pr_t))) |>
-  knitr::kable()
+  knitr::kable(align = c("l", "r", "r"))
 ```
 
-### `r chip("yield")``r chip("input")` Logistic model: odds ratio of each predictor for an above-national yield `r chart_sub("Logistic regression, Part F; 1 = above the national yield of the same croptype and year")` {data-width=5}
+### `r chip("yield")``r chip("input")` Logistic model: odds ratio of each predictor for an above-national yield `r chart_sub("Logistic regression, Part F; 1 = above the national yield of the same croptype and year")` {.table-card data-width=5}
 
 ```{r models-odds-ratio-table}
 odds_ratios |>
@@ -522,10 +531,10 @@ odds_ratios |>
             `Odds ratio` = round(or, 3),
             `95% CI` = paste(sprintf("%.3f", x2_5_percent), "to", sprintf("%.3f", x97_5_percent)),
             `p-value` = if_else(p_value < 0.001, "< 0.001", sprintf("%.3f", p_value))) |>
-  knitr::kable()
+  knitr::kable(align = c("l", "r", "r", "r"))
 ```
 
-### `r chip("model")` Confusion matrix of the logistic model on the test set (0.5 threshold) `r chart_sub("Rows: what the model predicted. Columns: what actually happened.")` {data-width=3}
+### `r chip("model")` Confusion matrix of the logistic model on the test set (0.5 threshold) `r chart_sub("Rows: what the model predicted. Columns: what actually happened.")` {.table-card data-width=3}
 
 ```{r models-confusion-matrix}
 # Rows: what the model predicted. Columns: what actually happened.
@@ -535,7 +544,7 @@ confusion_matrix |>
          Reference = if_else(Reference == 1, "Actual 1 (above)", "Actual 0 (not above)")) |>
   pivot_wider(names_from = Reference, values_from = Freq) |>
   rename(` ` = Prediction) |>
-  knitr::kable()
+  knitr::kable(align = c("l", "r", "r"))
 ```
 
 Forecast {data-icon="fa-chart-line"}
@@ -632,7 +641,7 @@ ARIMA and the seasonal naive model were almost equally accurate on 2025 (see the
 Row
 -------------------------------------
 
-### `r chip("price")` Forecast table (PHP/kg) `r chart_sub("Monthly forecast with its 80% and 95% intervals")` {data-width=6}
+### `r chip("price")` Forecast table (PHP/kg) `r chart_sub("Monthly forecast with its 80% and 95% intervals")` {.table-card data-width=6}
 
 ```{r forecast-table}
 price_forecast |>
@@ -640,14 +649,14 @@ price_forecast |>
             Forecast = round(forecast, 2),
             `80% interval` = paste(sprintf("%.2f", lower_80), "to", sprintf("%.2f", upper_80)),
             `95% interval` = paste(sprintf("%.2f", lower_95), "to", sprintf("%.2f", upper_95))) |>
-  knitr::kable()
+  knitr::kable(align = c("l", "r", "r", "r"))
 ```
 
-### `r chip("model")` How the forecast model was chosen: errors on the 2025 test months `r chart_sub("Lower RMSE and MAPE mean a more accurate model on the months held out for testing")` {data-width=6}
+### `r chip("model")` How the forecast model was chosen: errors on the 2025 test months `r chart_sub("Lower RMSE and MAPE mean a more accurate model on the months held out for testing")` {.table-card data-width=6}
 
 ```{r forecast-accuracy}
 forecast_accuracy |>
   transmute(Model = model, Specification = specification,
             `RMSE (PHP/kg)` = round(rmse, 3), `MAPE (%)` = round(mape, 2)) |>
-  knitr::kable()
+  knitr::kable(align = c("l", "l", "r", "r"))
 ```

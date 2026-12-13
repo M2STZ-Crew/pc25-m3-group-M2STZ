@@ -1,18 +1,24 @@
 /* Philippine corn dashboard: small interaction layer on top of flexdashboard.
-   It only changes how the pages behave (focus, motion, titles); it never
-   touches the data, the charts' values or the tables' contents. */
+   It only changes how the pages behave (focus, motion, titles, scrolling
+   tables); it never touches the data, the charts' values or the tables'
+   contents. Everything stays visible if this script does not run. */
 (function () {
   "use strict";
 
-  var reduceMotion = window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var motionQuery = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+  function reduceMotion() { return !!(motionQuery && motionQuery.matches); }
   var baseTitle = document.title;
 
   function onReady(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   }
+  function debounce(fn, ms) {
+    var t;
+    return function () { window.clearTimeout(t); t = window.setTimeout(fn, ms); };
+  }
 
+  // ---- Page names ---------------------------------------------------------
   // Name the active page for screen readers and in the browser tab.
   function markActive(link) {
     var links = document.querySelectorAll(".navbar-nav.navbar-left > li > a");
@@ -22,31 +28,105 @@
     var name = (link.textContent || "").trim();
     document.title = name ? name + " · " + baseTitle : baseTitle;
   }
-
-  // A short fade-and-rise on the new page, so it is clear what changed.
-  function animatePage(page) {
-    if (!page || reduceMotion) return;
-    page.classList.remove("is-entering");
-    void page.offsetWidth; // restart the animation
-    page.classList.add("is-entering");
-    window.setTimeout(function () { page.classList.remove("is-entering"); }, 600);
-  }
-
   function pageFor(link) {
     var id = (link.getAttribute("href") || "").replace(/^#/, "");
     return id ? document.getElementById(id) : null;
   }
 
+  // ---- Scroll reveals -----------------------------------------------------
+  // Section headings and card titles that start below the fold fade up into
+  // place the first time they enter the viewport, once. Headings already on
+  // screen at first paint are left alone, and nothing is hidden when the
+  // reader prefers reduced motion or the browser lacks IntersectionObserver.
+  var REVEAL = ".section-head, .page-intro, .chart-wrapper > .chart-title";
+  var observer = null;
+
+  function reveal(el, instant) {
+    if (instant) el.classList.add("is-instant");
+    el.classList.add("is-revealed");
+    if (observer) observer.unobserve(el);
+  }
+  function setUpReveals() {
+    if (reduceMotion() || !("IntersectionObserver" in window)) return;
+    observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) reveal(entry.target, false);
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.01 });
+
+    var fold = window.innerHeight || document.documentElement.clientHeight;
+    Array.prototype.forEach.call(document.querySelectorAll(REVEAL), function (el) {
+      if (!el.textContent.trim() || el.closest(".hero")) return;
+      var r = el.getBoundingClientRect();
+      var onPage = r.width > 0 || r.height > 0;  // its page is the one shown
+      if (onPage && r.top < fold) return;        // already on screen: no reveal
+      el.classList.add("reveal");
+      observer.observe(el);
+    });
+  }
+  // A reader who turns on reduced motion mid-visit sees everything at once.
+  if (motionQuery && motionQuery.addEventListener) {
+    motionQuery.addEventListener("change", function () {
+      if (!reduceMotion()) return;
+      Array.prototype.forEach.call(document.querySelectorAll(".reveal"), function (el) { reveal(el, true); });
+    });
+  }
+
+  // ---- Focus --------------------------------------------------------------
   // Move keyboard focus to the new page's heading after an in-page link
   // (for example "Explore the analysis") switches pages.
   function focusPage(page) {
-    if (!page) return;
+    if (!page) return null;
     // the first of these that the page has, in this order of preference
     var target = page.querySelector(".page-intro h2") || page.querySelector(".hero h1") ||
       page.querySelector("h2") || page.querySelector(".chart-title:not(:empty)");
-    if (!target) return;
+    if (!target) return null;
+    // focus shows at once, so a heading that is still fading in arrives now
+    var fading = target.closest(".reveal");
+    if (fading) reveal(fading, true);
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
+    return target;
+  }
+
+  // ---- Tables that scroll sideways ----------------------------------------
+  // A table wider than its card scrolls inside its own box. That box gets a
+  // name and a Tab stop (so arrow keys can scroll it) and a short hint above.
+  function cardTitle(el) {
+    var card = el.closest(".chart-wrapper");
+    var title = card && card.querySelector(".chart-title");
+    if (!title) return "Table";
+    var copy = title.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(".topic, .chart-sub"), function (n) { n.remove(); });
+    return copy.textContent.replace(/\s+/g, " ").trim() || "Table";
+  }
+  function markScrollable() {
+    var boxes = document.querySelectorAll(".table-card .chart-stage, .dataTables_wrapper .dt-scroll");
+    Array.prototype.forEach.call(boxes, function (box) {
+      // a DT card scrolls in its inner box, not in the card's stage
+      if (box.classList.contains("chart-stage") && box.querySelector(".dt-scroll")) return;
+      if (!box.offsetWidth) return;  // on a page that is not shown
+      var wide = box.scrollWidth > box.clientWidth + 1;
+      var hint = box.previousElementSibling;
+      var hasHint = hint && hint.classList.contains("scroll-hint");
+      box.classList.add("scroll-x");
+      if (wide) {
+        box.setAttribute("tabindex", "0");
+        box.setAttribute("role", "region");
+        box.setAttribute("aria-label", cardTitle(box) + " (scrolls sideways)");
+        if (!hasHint) {
+          var p = document.createElement("p");
+          p.className = "scroll-hint";
+          p.innerHTML = '<i class="fa fa-arrows-left-right" aria-hidden="true"></i>Scroll sideways to see every column';
+          box.parentNode.insertBefore(p, box);
+        }
+      } else {
+        box.removeAttribute("tabindex");
+        box.removeAttribute("role");
+        box.removeAttribute("aria-label");
+        if (hasHint) hint.remove();
+      }
+    });
   }
 
   onReady(function () {
@@ -72,9 +152,7 @@
       e.preventDefault();
       var active = document.querySelector(".dashboard-page-wrapper.active") ||
         document.getElementById("dashboard-container");
-      focusPage(active);
-      var target = active && active.querySelector("h1[tabindex='-1'], h2[tabindex='-1']");
-      if (!target && active) { active.setAttribute("tabindex", "-1"); active.focus(); }
+      if (!focusPage(active) && active) { active.setAttribute("tabindex", "-1"); active.focus(); }
     });
 
     // Page changes from the navbar or from links inside the pages.
@@ -87,33 +165,72 @@
     $(document).on("shown.bs.tab", ".navbar-nav a[data-toggle='tab']", function () {
       var page = pageFor(this);
       markActive(this);
-      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-      animatePage(page);
+      // a new page starts at its top; an instant jump when motion is reduced
+      window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
       // after the link's own jump to "#page", which would otherwise take the
       // focus back to the top of the document
       if (fromContent) window.setTimeout(function () { focusPage(page); }, 30);
       fromContent = false;
+      markScrollable();
+      if ($.fn.dataTable) $(page).find("table.dataTable").each(function () {
+        if ($.fn.dataTable.isDataTable(this)) steady($(this).DataTable().settings()[0]);
+      });
     });
 
     // Initial state (flexdashboard may restore a bookmarked page).
     window.setTimeout(function () {
       markActive(document.querySelector(".navbar-nav.navbar-left > li.active > a"));
+      setUpReveals();
+      markScrollable();
     }, 0);
+    window.addEventListener("resize", debounce(function () {
+      $(".dt-scroll").removeData("full-h");
+      if ($.fn.dataTable) $.fn.dataTable.tables().forEach(function (t) { steady($(t).DataTable().settings()[0]); });
+      markScrollable();
+    }, 150));
 
-    // Searchable table: announce the row count and briefly mark the rows
-    // that a search, filter, sort or page change brought into view.
+    // Searchable table: announce the row count, and keep the table the
+    // height of a full page while a search or filter shows fewer rows, so
+    // the controls and the rows below do not jump. Rows are one line high,
+    // so a full page is the header plus page length times one row.
+    function steady(settings) {
+      var box = $(settings.nTableWrapper).find(".dt-scroll");
+      if (!box.length || !$.fn.dataTable) return;
+      var api = new $.fn.dataTable.Api(settings);
+      var len = api.page.len();
+      var shown = api.rows({ page: "current" }).count();
+      var full = box.data("full-h") || {};
+      var row = $(settings.nTable).find("tbody tr:not(:has(.dataTables_empty))").first();
+      if (!box[0].offsetWidth) return;  // on a page that is not shown yet
+      if (row.length && row[0].offsetHeight) box.data("row-h", row[0].offsetHeight);
+      box.css("min-height", "");
+      if (len < 1) return;
+      if (shown >= len) {           // a full page: remember its height
+        full[len] = box[0].offsetHeight;
+        box.data("full-h", full);
+        return;
+      }
+      var h = full[len];
+      if (!h && box.data("row-h")) {  // not seen yet: header plus len rows
+        var head = $(settings.nTable).find("thead")[0];
+        h = (head ? head.offsetHeight : 0) + len * box.data("row-h") + (box[0].offsetHeight - box[0].clientHeight);
+      }
+      if (h) box.css("min-height", Math.ceil(h) + "px");
+    }
     $(document).on("init.dt", function (e, settings) {
-      var wrapper = $(settings.nTableWrapper);
-      wrapper.find(".dataTables_info").attr({ "aria-live": "polite", role: "status" });
-      var table = $(settings.nTable);
-      table.data("dt-ready", true);
+      $(settings.nTableWrapper).find(".dataTables_info").attr({ "aria-live": "polite", role: "status" });
+      steady(settings);
+      markScrollable();
     });
-    $(document).on("draw.dt", function (e, settings) {
-      var table = $(settings.nTable);
-      if (!table.data("dt-ready") || reduceMotion) return;
-      table.find("tbody tr").removeClass("dt-flash");
-      void table[0].offsetWidth;
-      table.find("tbody tr").addClass("dt-flash");
-    });
+    $(document).on("draw.dt", function (e, settings) { steady(settings); });
+    // tables drawn before this script ran
+    window.setTimeout(function () {
+      if (!$.fn.dataTable) return;
+      $.fn.dataTable.tables().forEach(function (t) {
+        var s = $(t).DataTable().settings()[0];
+        $(s.nTableWrapper).find(".dataTables_info").attr({ "aria-live": "polite", role: "status" });
+        steady(s);
+      });
+    }, 0);
   });
 })();
