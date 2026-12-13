@@ -39,7 +39,10 @@
   .stat { background: #fbf6e3; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
   .stat .lbl { font-size: 15px; color: #5f5f5f; }
   .note { font-size: 13.5px; color: #616161; margin-top: 8px; }
-  .presenter { position: absolute; right: 0.7in; bottom: 0.22in; font-size: 13px; color: #8a6d00; }
+  .stat .head { font-size: 18px; font-weight: 700; color: #3d3000; margin-bottom: 2px; }
+  .stat .mid { font-size: 34px; font-weight: 700; color: #8a6d00; line-height: 1.1; }
+  .plain td { font-size: 19px; line-height: 1.35; padding: 9px 10px; }
+  .plain td.ev { font-size: 15px; color: #555555; }
   .pageno { position: absolute; left: 0.7in; bottom: 0.22in; font-size: 13px; color: #9e9e9e; }
   .title-slide { display: flex; flex-direction: column; justify-content: center; }
   .title-slide h1 { font-size: 46px; line-height: 1.15; }
@@ -66,7 +69,7 @@
     <tr><td><b>Zarate, Kurt Russel B.</b></td><td>Data Analyst</td></tr>
   </table>
   <p class="note" style="margin-top:18px">Repository: github.com/M2STZ-Crew/pc25-m3-group-M2STZ · Dashboard: pc25-m3-group-m2stz.vercel.app</p>
-  <div class="presenter">Presenter: Tavera</div><div class="pageno">1 / 12</div>
+  <div class="pageno">1 / 12</div>
 </section>
 
 <!-- 2. Problem and decision-maker -->
@@ -87,7 +90,7 @@
       <div class="stat"><div class="lbl">Decision 2</div><div style="font-size:18px">What yellow corn price range should 2026 budgets plan for?</div></div>
     </div>
   </div>
-  <div class="presenter">Presenter: Tavera</div><div class="pageno">2 / 12</div>
+  <div class="pageno">2 / 12</div>
 </section>
 
 <!-- 3. Datasets and how they connect -->
@@ -107,7 +110,7 @@
     <div class="box"><b>D3 · PSA (time series)</b>Monthly national farmgate price of yellow corn, Jan 2010 to Dec 2025 (192 months). Used for the forecast.</div>
   </div>
   <p class="note">Joins: D1 + D2 by province name and year (left_join, checked with anti_join). D1 + D5 by region and year. Fertilizer unit verified in PSA OpenSTAT metadata (table 2E4ECFU0).</p>
-  <div class="presenter">Presenter: Marcella</div><div class="pageno">3 / 12</div>
+  <div class="pageno">3 / 12</div>
 </section>
 
 <!-- 4. Data cleaning -->
@@ -136,46 +139,49 @@
       </ul>
     </div>
   </div>
-  <div class="presenter">Presenter: Marcella</div><div class="pageno">4 / 12</div>
+  <div class="pageno">4 / 12</div>
 </section>
 
 <!-- 5. EDA -->
 <section>
   <div class="kicker">Part B · Exploratory data analysis</div>
-  <h2>Yellow corn yields almost double white corn, and Luzon leads</h2>
+  <h2>Three findings: crop type, island group and fertilizer</h2>
   <div class="cols" style="margin-top:8px">
     <div class="w55"><img src="../figures/b2_yield_boxplot_island_group.png" alt="Boxplots of yield by island group and croptype"></div>
     <div>
-      <div class="stat"><div class="lbl">Median yield, 2015-2024</div><div class="big">3.64 vs 1.94</div><div class="lbl">t/ha, yellow vs white corn</div></div>
-      <ul>
-        <li>Median yellow corn yield: Luzon <b>4.24</b>, Mindanao <b>3.35</b>, Visayas <b>2.47</b> t/ha.</li>
-        <li>Top producers: Isabela (10.9 M t) and Bukidnon (9.1 M t).</li>
-        <li>Yield vs rainfall: r = 0.20 (white), 0.06 (yellow). Yield vs regional urea rate: r = 0.51.</li>
-        <li>Price: 10.03 PHP/kg (Jan 2010) to 15.45 PHP/kg (Dec 2025), peak 18.95 PHP/kg (Feb 2023).</li>
-      </ul>
+      <div class="stat"><div class="head">1. Yellow corn yields almost double white corn</div><div class="mid">3.64 vs 1.94 t/ha</div><div class="lbl">Median yield, 2015-2024. We therefore study the two crops separately.</div></div>
+      <div class="stat"><div class="head">2. Luzon leads and the Visayas trails</div><div class="mid">4.24 · 3.35 · 2.47 t/ha</div><div class="lbl">Median yellow corn yield in Luzon, Mindanao and the Visayas. The Visayas has the biggest gap to close.</div></div>
+      <div class="stat"><div class="head">3. Fertilizer, not rainfall, moves with yield</div><div class="mid">r = 0.51</div><div class="lbl">Correlation of yield with the regional urea rate (0 = no link, 1 = a perfect link). With rainfall it is only 0.20 for white corn and 0.06 for yellow corn.</div></div>
     </div>
   </div>
-  <div class="presenter">Presenter: Setenta</div><div class="pageno">5 / 12</div>
+  <div class="pageno">5 / 12</div>
 </section>
 
 <!-- 6. Hypothesis tests -->
 <section>
-  <div class="kicker">Part C · Hypothesis testing (α = 0.05)</div>
+  <div class="kicker">Part C · Hypothesis testing (<span style="text-transform:none">α</span> = 0.05)</div>
   <h2>Croptypes and island groups differ; rainfall barely matters</h2>
-  <table style="margin-top:14px">
-    <tr><th>Test</th><th>Assumption checks</th><th>Result relied on</th><th>Effect size</th><th>Decision</th></tr>
-    <tr><td><b>1.</b> White vs yellow corn yield</td><td>Normality rejected; n = 804 / 763 (CLT); unequal SDs</td><td>Welch t = −29.40, df = 1282.4, p &lt; 0.001 (Wilcoxon and paired agree)</td><td>Cohen's d = −1.49</td><td>Reject H0: yellow is higher by 1.70 t/ha (95% CI 1.59 to 1.81)</td></tr>
-    <tr><td><b>2.</b> Yellow corn yield by island group</td><td>Normality and equal variance both rejected</td><td>Kruskal-Wallis χ² = 145.16, df = 2, p &lt; 0.001 (ANOVA F = 95.62 agrees)</td><td>ε² = 0.191 (η² = 0.201)</td><td>Reject H0: all three pairs differ (Luzon 4.33 &gt; Mindanao 3.47 &gt; Visayas 2.80 t/ha)</td></tr>
-    <tr><td><b>3.</b> Rainfall vs yield</td><td>Not linear (LOESS hump)</td><td>Spearman: white ρ = 0.23, p &lt; 0.001; yellow ρ = 0.08, p = 0.021</td><td>ρ itself (weak)</td><td>Reject H0, but the links are weak; for yellow corn Pearson p = 0.096</td></tr>
+  <table class="plain" style="margin-top:14px">
+    <tr><th style="width:23%">Question</th><th style="width:38%">Answer in plain words</th><th>Evidence</th></tr>
+    <tr><td><b>1.</b> Do white and yellow corn yield differently?</td>
+        <td><b>Yes.</b> Yellow corn yields about 1.70 t/ha more than white corn, a gap far too large to be due to chance.</td>
+        <td class="ev">Welch t-test (unequal spreads; 804 and 763 rows, so non-normal data are not a problem): t = −29.40, p &lt; 0.001. Cohen's d = 1.49, a very large effect. Reject H0; the Wilcoxon and paired tests agree.</td></tr>
+    <tr><td><b>2.</b> Does yellow corn yield differ between island groups?</td>
+        <td><b>Yes, all three differ.</b> Yellow corn averages 4.33 t/ha in Luzon, 3.47 in Mindanao and 2.80 in the Visayas. Island group alone explains about 20% of the differences in yield.</td>
+        <td class="ev">Kruskal-Wallis test (normality and equal variances both rejected): χ² = 145.16, p &lt; 0.001, ε² = 0.191. Reject H0; one-way ANOVA (η² = 0.201) and the pairwise tests agree.</td></tr>
+    <tr><td><b>3.</b> Is rainfall linked to yield?</td>
+        <td><b>Only weakly.</b> Wetter places have slightly higher white corn yields, and rainfall tells us almost nothing about yellow corn yields.</td>
+        <td class="ev">Spearman correlation (the link is not a straight line): white ρ = 0.23, p &lt; 0.001; yellow ρ = 0.08, p = 0.021 (Pearson p = 0.096). Reject H0, but both links are weak.</td></tr>
   </table>
   <p class="takeaway" style="margin-top:16px">Plan and benchmark the croptypes separately. The Visayas has the largest yellow corn gap. A correlation does not show that rainfall causes yield.</p>
-  <div class="presenter">Presenter: Zarate</div><div class="pageno">6 / 12</div>
+  <div class="pageno">6 / 12</div>
 </section>
 
 <!-- 7. Linear regression -->
 <section>
   <div class="kicker">Parts D and E · Linear regression and diagnostics</div>
   <h2>The regional urea rate is the input most associated with yield</h2>
+  <p class="takeaway" style="margin-bottom:8px">In plain words: under the same conditions, yellow corn yields 1.69 t/ha more than white corn, and each extra 50-kg bag of urea per hectare in a region goes with 0.51 t/ha more yield. Weather adds little.</p>
   <div class="cols" style="margin-top:6px">
     <div class="w45">
       <table>
@@ -187,15 +193,15 @@
         <tr><td>Temperature, per °C</td><td class="num">−0.032</td><td class="num">0.066</td></tr>
         <tr><td>Rainfall, per 100 mm</td><td class="num">+0.005</td><td class="num">0.110</td></tr>
       </table>
-      <ul style="font-size:16px;margin-top:10px">
-        <li>Adjusted R² = 0.641. Test RMSE = 0.887, MAE = 0.672 t/ha. D4 (2010-2014) RMSE = 0.852.</li>
-        <li>Diagnostics: residuals normal (p = 0.626), GVIF ≤ 1.97. <b>Unequal variance</b> (Breusch-Pagan p &lt; 0.001), so we use robust HC3 SEs. No conclusion changes.</li>
-        <li>Rainfall becomes significant without the 52 influential rows, so we treat it as <b>not established</b>.</li>
+      <ul style="font-size:15px;margin-top:10px">
+        <li><b>How good it is.</b> The inputs explain about 64% of the differences in yield (adjusted R² = 0.641). On province-years it had not seen, predictions were typically off by 0.89 t/ha, and by 0.85 t/ha on 2010-2014 (RMSE).</li>
+        <li><b>Can we trust it?</b> Mostly. Errors are larger where yields are high (Breusch-Pagan p &lt; 0.001), so we used standard errors that allow for this (robust HC3). No conclusion changed. The other checks passed (Shapiro-Wilk p = 0.626; largest GVIF 1.97).</li>
+        <li><b>Rainfall is fragile.</b> It becomes significant when the 52 most influential rows are left out, so we treat it as <b>not established</b>.</li>
       </ul>
     </div>
     <div><img src="../figures/d2_predicted_vs_actual.png" alt="Predicted vs actual yield"></div>
   </div>
-  <div class="presenter">Presenter: Zarate</div><div class="pageno">7 / 12</div>
+  <div class="pageno">7 / 12</div>
 </section>
 
 <!-- 8. Logistic regression -->
@@ -219,7 +225,7 @@
     </div>
     <div class="w40"><img src="../figures/f1_roc_curve.png" alt="ROC curve"></div>
   </div>
-  <div class="presenter">Presenter: Moral</div><div class="pageno">8 / 12</div>
+  <div class="pageno">8 / 12</div>
 </section>
 
 <!-- 9. ANCOVA -->
@@ -242,7 +248,7 @@
     </div>
     <div><img src="../figures/g1_slopes_check.png" alt="Slopes check"></div>
   </div>
-  <div class="presenter">Presenter: Moral</div><div class="pageno">9 / 12</div>
+  <div class="pageno">9 / 12</div>
 </section>
 
 <!-- 10. Forecast -->
@@ -266,7 +272,7 @@
     </div>
     <div><img src="../figures/h5_price_forecast_2026.png" alt="2026 forecast"></div>
   </div>
-  <div class="presenter">Presenter: Setenta (with dashboard demo)</div><div class="pageno">10 / 12</div>
+  <div class="pageno">10 / 12</div>
 </section>
 
 <!-- 11. Recommendations -->
@@ -280,7 +286,7 @@
     <li><b>Use the logistic model as a first screen.</b> Its specificity is 0.806, then confirm in the field. Its sensitivity fell to 0.407 in 2010-2014.</li>
     <li><b>Budget for a 2026 price range of about 11 to 19 PHP/kg, not a single value,</b> and refit the forecast monthly.</li>
   </ol>
-  <div class="presenter">Presenter: Tavera</div><div class="pageno">11 / 12</div>
+  <div class="pageno">11 / 12</div>
 </section>
 
 <!-- 12. Limitations and future work -->
@@ -308,7 +314,7 @@
       <p class="takeaway" style="margin-top:22px">Thank you. Questions?</p>
     </div>
   </div>
-  <div class="presenter">Presenter: Moral</div><div class="pageno">12 / 12</div>
+  <div class="pageno">12 / 12</div>
 </section>
 
 </body>
