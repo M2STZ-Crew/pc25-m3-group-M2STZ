@@ -4,6 +4,12 @@ output:
   flexdashboard::flex_dashboard:
     orientation: rows
     vertical_layout: fill
+    theme: bootstrap
+    mathjax: null
+    logo: assets/logo.svg
+    favicon: assets/logo.svg
+    includes:
+      in_header: assets/whatif-head.html
 runtime: shiny
 ---
 
@@ -15,6 +21,10 @@ library(flexdashboard)  # the dashboard layout and valueBox()
 library(shiny)          # sliderInput(), selectInput() and the render functions
 library(tidyverse)      # tibble() and dplyr
 library(here)           # here() builds file paths from the project folder
+
+# Serve the dashboard's stylesheet and fonts (assets/) to this page, so the
+# What-if page looks like the rest of the site (see assets/whatif-head.html).
+addResourcePath("site-assets", here("assets"))
 
 # The two models that report.Rmd fitted (Parts D and F) and saved with
 # saveRDS(). Knit report.Rmd first. Nothing is refitted here.
