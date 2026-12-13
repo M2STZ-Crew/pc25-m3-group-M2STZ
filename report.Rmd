@@ -2319,12 +2319,15 @@ for (package in packages_cited) {
 
 **Tools and purposes.** We used AI tools as assistants, not as authors of our analysis:
 
-- **[GROUP TO CONFIRM FROM AI_USE_LOG.md: list each AI tool the members used while building the code (for example ChatGPT, Gemini, Copilot or Codex), with what it was used for, such as R syntax, debugging error messages, or ggplot2 formatting.]**
-- **Claude (Anthropic, model Claude Opus 5.5)**, in December 2026, was used to review the finished repository and draft the written interpretations in this report and the dashboard. It also verified the fertilizer unit against PSA's OpenSTAT metadata and prepared the slides. Later, it applied a list of corrections found in review to that text, the dashboard, the data dictionary and the slides, and replaced the remaining typed results with inline R code.
+- **ChatGPT (OpenAI)** was used for prompt engineering: writing and improving the prompts we gave to the other AI tools.
+- **Gemini (Google)** was used for design ideas, and for ideas for images and graphics.
+- **Claude (Anthropic, model Claude Opus 5.5)**, in December 2026, was used throughout development: it wrote the R code for the cleaning, the analysis, this report, the dashboard and the What-if page. It reviewed the finished repository, drafted the written interpretations in this report and the dashboard, verified the fertilizer unit against PSA's OpenSTAT metadata and prepared the slides. Later, it applied a list of corrections found in review to that text, the dashboard, the data dictionary and the slides, and replaced the remaining typed results with inline R code.
+
+The full record, task by task, is in `AI_Log.md` in the project repository.
 
 **What the AI did not do.** It did not generate, alter or impute any data. Every dataset was downloaded from PSA, NASA POWER and OCHA, and the raw files in `data/raw/` are unchanged. It did not choose the statistical results. Every result in this report is computed by the R code when the report is knitted, and the drafted text quotes those results through inline R code, not typed numbers.
 
-**How the work was checked.** The report was knitted from a fresh R session (R `r getRversion()`), and each drafted interpretation was compared with the tables and figures it refers to. **[GROUP TO CONFIRM: how each member reviewed and edited the drafted text before submission.]** We remain responsible for every interpretation and recommendation in this report.
+**How the work was checked.** The report was knitted from a fresh R session (R `r getRversion()`), and each drafted interpretation was compared with the tables and figures it refers to. How each member reviewed and edited the drafted text is recorded in `AI_Log.md` (section 5). We remain responsible for every interpretation and recommendation in this report.
 
 ## Session information
 
