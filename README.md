@@ -15,7 +15,7 @@ Group M2STZ
 | Executive dashboard | [`dashboard.Rmd`](dashboard.Rmd) and [`dashboard.html`](dashboard.html), live at <https://pc25-m3-group-m2stz.vercel.app> |
 | "What if" page (Shiny) | [`whatif.Rmd`](whatif.Rmd), run from RStudio (see [How to run](#how-to-run), step 7) |
 | Data inventory and cleaning script | [`data/data_inventory.csv`](data/data_inventory.csv), [`data/data_dictionary.csv`](data/data_dictionary.csv), [`scripts/01_cleaning.R`](scripts/01_cleaning.R) |
-| Presentation slides | [`slides/final_presentation.pdf`](slides/final_presentation.pdf) (12 slides) |
+| Presentation slides | [`slides/final_presentation.pdf`](slides/final_presentation.pdf) (the 12 slides of the guide's outline, then a closing "Thank you" slide) |
 | Contribution statements and peer evaluation | [`Peer_Evaluation_Contribution.md`](Peer_Evaluation_Contribution.md) |
 | AI use log | [`AI_Log.md`](AI_Log.md) (summarized in the report's appendix) |
 
@@ -67,7 +67,7 @@ pc25-m3-group-M2STZ/
 │   ├── 00_download_nasa_power.R  # downloads D2 (NASA POWER weather); run once, needs internet
 │   └── 01_cleaning.R             # Part A: imports, cleans and joins the data
 ├── figures/                      # every chart in the report, saved as PNG
-└── slides/                       # final_presentation.pdf (at most 12 slides) and its HTML source
+└── slides/                       # final_presentation.pdf (12 outline slides and a closing slide) and its HTML source
 ```
 
 ## How to run
@@ -139,7 +139,7 @@ Full details (access dates, rows, columns, join keys and licenses) are in `data/
 
 ## Slides
 
-`slides/final_presentation.pdf` is the 12-slide deck for the 15-minute presentation. Every number in it comes from the knitted report. Its source, `slides/final_presentation.html`, can be edited and printed again to PDF from a browser (landscape, no margins, background graphics on).
+`slides/final_presentation.pdf` is the deck for the 15-minute presentation: the 12 slides of the guide's outline, then a closing "Thank you. Any questions?" slide. Every number in it comes from the knitted report. Its source, `slides/final_presentation.html`, can be edited and printed again to PDF from a browser (landscape, no margins, background graphics on).
 
 ## AI use
 
