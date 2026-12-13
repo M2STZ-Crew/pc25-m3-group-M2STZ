@@ -32,7 +32,8 @@ The commit column points to the commit in which the work first appears in this r
 | Fertilizer unit | Claude | Checked the unit of the fertilizer data (D5) against PSA OpenSTAT's metadata: 50-kg bags per hectare | The unit and its source (PSA OpenSTAT metadata, table 2E4ECFU0) are written in `data/data_dictionary.csv` | `06a0c7e` |
 | Slides | Claude | `slides/final_presentation.html` and its PDF, 12 slides | Every number on the slides comes from the knitted report | `06a0c7e` |
 | Corrections after review | Claude | Applied a list of review corrections to the report text, the dashboard, the data dictionary and the slides; replaced the remaining typed results with inline R code | Knitted the report again (`report.html` updated in `70bb7f8`) | `06a0c7e` to `70bb7f8` |
-| Project documents | Claude | Drafts of the updated `README.md`, this file and `Peer_Evaluation_Contribution.md`, written from the repository and the project guide; the tool list in the report's AI use statement, filled in from this file. R was not available on that computer, so the same text change was made by hand in `report.html` instead of knitting it again | The Project Manager reviewed them; each member confirms their own contribution statement | this commit |
+| Project documents | Claude | Drafts of the updated `README.md`, this file and `Peer_Evaluation_Contribution.md`, written from the repository and the project guide; the tool list in the report's AI use statement, filled in from this file. R was not available on that computer, so the same text change was made by hand in `report.html` instead of knitting it again | The Project Manager reviewed them; each member confirms their own contribution statement | `c7f549b` |
+| AI log, sections 4 and 5 | Claude | The wording of sections 4 and 5 of this file, written from the Project Manager's answers about what the group did | The facts come from the Project Manager | the commit after `c7f549b` |
 | Prompt engineering | ChatGPT | Prompts for the other AI tools | *(fill in)* | n/a |
 | Design, image and graphics ideas | Gemini | Ideas for the design, images and graphics | *(fill in: which ideas we used, and where)* | n/a |
 
@@ -45,7 +46,7 @@ The commit column points to the commit in which the work first appears in this r
 
 The project guide says AI may not be used to write our interpretations. Claude drafted the first version of the interpretations in the report and the dashboard (section 2). We record this as it happened.
 
-What the group did about it: *(fill in, for example: which member reviewed and rewrote the interpretations of which part, and when)*
+What the group did about it: the members reviewed and edited the drafts. We checked each interpretation against the result it quotes and edited the wording where needed, but we kept most of Claude's text. The interpretations in the report and the dashboard are therefore still mostly drafted by AI, and we state this here so that the instructor can take it into account.
 
 ## 5. How we checked the AI's work
 
@@ -53,7 +54,7 @@ What the group did about it: *(fill in, for example: which member reviewed and r
 - Each drafted interpretation was compared with the table or figure it refers to.
 - Results are quoted through inline R code, so the text always matches the knitted output.
 - The fertilizer unit was checked against PSA's own metadata.
-- Review by members: *(fill in: how each member reviewed and edited the drafted text before submission)*
+- Review by members: before submission, every member read the whole report and the whole dashboard and reported the corrections they found.
 
 We are responsible for every line of code, every interpretation and every recommendation in this project.
 
