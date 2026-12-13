@@ -83,7 +83,7 @@ dashboard.Rmd --(knit; reads results_*.csv)-->  dashboard.html  --(copy)-->  ind
 whatif.Rmd --(Run Document; reads model_*.rds)-->  live Shiny app in RStudio
 ```
 
-- **Report (`report.Rmd`)** follows the guide's Parts A to I: cleaning (A), EDA (B), three hypothesis tests (C), simple and multiple regression (D), diagnostics and ethics (E), logistic regression (F), ANCOVA (G), forecasting (H), and the summary, recommendations and limitations (I). Every number in the text is computed by inline R when the report is knitted.
+- **Report (`report.Rmd`)** follows the guide's Parts A to I: cleaning (A), EDA (B), three hypothesis tests (C), simple and multiple regression (D), diagnostics and ethics (E), logistic regression (F), ANCOVA (G), forecasting (H), and the summary, recommendations and limitations (I). Every result quoted in the text (statistics, counts, rates and prices) is computed by inline R when the report is knitted, except two approximate readings of Figures C3 and E1.
 - **Dashboard (`dashboard.Rmd`)** has four pages: Overview (the problem and the data), Explore (rainfall vs yield, the price series and a searchable data table), Models (the regression and logistic results), and Forecast (the 12-month price forecast and how the model was chosen). It only reads the saved results and never refits a model.
 - **What-if page (`whatif.Rmd`)** is a Shiny app. It needs R running, so it is **not** part of the static Vercel deployment. Run it from RStudio (step 7). It predicts yield, its 95% prediction interval, and the chance of an above-national yield from the croptype, island group, rainfall, temperature and urea values you choose.
 

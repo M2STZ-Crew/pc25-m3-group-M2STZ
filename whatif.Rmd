@@ -124,7 +124,7 @@ Row
 ### How to read these numbers
 
 - **Predicted yield.** This is the average yield the regression model expects for a province-year with the values you chose.
-- **95% prediction interval.** This is the range in which a single province-year with these values would fall 95% of the time. It is wide, about ±1.7 t/ha, because provinces with the same inputs still differ a lot.
+- **95% prediction interval.** This is the range in which a single province-year with these values would fall 95% of the time. It is wide, about ±`r sprintf("%.1f", qt(0.975, df.residual(regression_model)) * sigma(regression_model))` t/ha, because provinces with the same inputs still differ a lot.
 - **Chance of an above-national yield.** This is the logistic model's probability that such a province-year beats the national yield of its croptype.
 
 Move one slider at a time to see how much each input changes the result. The urea slider moves the prediction most, and rainfall and temperature move it very little.

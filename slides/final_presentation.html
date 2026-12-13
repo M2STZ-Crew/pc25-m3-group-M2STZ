@@ -259,8 +259,8 @@
       </table>
       <ul style="font-size:16px;margin-top:10px">
         <li>ARIMA vs seasonal naive: a statistical tie (Diebold-Mariano p = 0.97).</li>
-        <li><b>Chosen: ARIMA, on RMSE.</b> The budget is in pesos, big misses cost more, the rule was set in advance, and its residuals are white noise (Ljung-Box p = 0.280; seasonal naive p &lt; 0.001).</li>
-        <li>Caveat: ARIMA under-forecast all 12 months of 2025.</li>
+        <li><b>Chosen: ARIMA, on RMSE.</b> The budget is in pesos, big misses cost more, and its residuals are white noise (Ljung-Box p = 0.280; seasonal naive p &lt; 0.001).</li>
+        <li>Caveats: ARIMA under-forecast all 12 months of 2025, and its 80% band held only 4 of the 12 prices (95% band: 10). Plan on the 95% band.</li>
         <li><b>Dec 2026: 15.17 PHP/kg (95%: 11.03 to 19.32).</b></li>
       </ul>
     </div>

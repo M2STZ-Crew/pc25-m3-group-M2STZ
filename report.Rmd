@@ -97,25 +97,19 @@ source(here("scripts", "01_cleaning.R"))
 
 # Executive Summary
 
-Corn is grown in almost every Philippine province, yet yields differ widely between provinces, between white and yellow corn, and between island groups. This report asks where yields are low, what inputs and conditions are associated with higher yields, and what the farmgate price of yellow corn is likely to do over the next year. It is written for the Department of Agriculture's corn program planners at the national and regional levels.
+Corn is grown in almost every Philippine province, yet yields differ widely between provinces, between white and yellow corn, and between island groups. This report asks where yields are low, what goes with higher yields, and where the farmgate price of yellow corn is heading. It is written for the Department of Agriculture's corn program planners at the national and regional levels.
 
-**Data.** We combined five public datasets:
-
-- **D1 (PSA):** corn production and area harvested by province, croptype and semester, 2015-2024, from which we computed yield (t/ha).
-- **D2 (NASA POWER, with OCHA capital coordinates):** monthly rainfall, temperature and humidity at each province capital, summed or averaged to years.
-- **D3 (PSA):** the monthly national farmgate price of yellow corn, January 2010 to December 2025.
-- **D4 (PSA):** the same production and area tables for 2010-2014, used only to test whether the models hold in other years.
-- **D5 (PSA):** regional application rates of inorganic fertilizer on corn, in 50-kg bags per hectare.
+**Data.** We combined five public datasets: corn production and area harvested by province from the Philippine Statistics Authority (PSA) for 2015-2024, plus 2010-2014 to check the models in other years; rainfall and temperature at each province capital from NASA POWER; the monthly farmgate price of yellow corn from PSA; and regional fertilizer use on corn from PSA.
 
 **Key findings.**
 
-1. **Yellow corn yields almost twice as much as white corn.** The median yields are `r sprintf("%.2f", med_yellow)` t/ha and `r sprintf("%.2f", med_white)` t/ha (Part B), and the difference is statistically significant (Part C).
-2. **Yellow corn yields differ between all three island groups.** Mean yields are `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha in Luzon, `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha in Mindanao and `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha in the Visayas (Part C). The gap is the same after adjusting for rainfall: the adjusted means are `r sprintf("%.2f", means_comparison$adjusted_mean[1])`, `r sprintf("%.2f", means_comparison$adjusted_mean[3])` and `r sprintf("%.2f", means_comparison$adjusted_mean[2])` t/ha (Part G).
-3. **Fertilizer use is the input most strongly associated with yield.** Holding croptype, weather and island group constant, each additional 50-kg bag of urea per hectare in a region's average application rate is associated with `r sprintf("%.2f", b[["fert_urea"]])` t/ha higher yield (Part D). The model predicts new province-years with an error of about `r sprintf("%.2f", test_rmse)` t/ha (test-set RMSE). Rainfall and temperature add little once fertilizer and croptype are known.
-4. **A simple model can flag provinces that are likely to be above the national yield.** It classifies `r sprintf("%.1f", 100 * logistic_metrics$accuracy[1])`% of test province-years correctly (AUC `r sprintf("%.3f", test_auc)`, Part F). It is better at confirming below-national provinces than at finding above-national ones.
-5. **The yellow corn farmgate price is expected to stay near its current level, but with wide uncertainty.** The forecast for `r format(forecast_table$month[12], "%B %Y")` is `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg, with a 95% interval from `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg (Part H).
+1. **Yellow corn yields almost twice as much as white corn.** Typical yields are `r sprintf("%.2f", med_yellow)` and `r sprintf("%.2f", med_white)` tonnes per hectare (t/ha). A gap this large is far too big to be due to chance (Parts B and C).
+2. **Yellow corn yields differ between all three island groups.** They average `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha in Luzon, `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha in Mindanao and `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha in the Visayas (Part C). Rainfall does not explain the gap: compared at the same rainfall, the averages barely change (Part G).
+3. **Of the inputs we measured, fertilizer goes with yield most closely.** Where a region applies one more 50-kg bag of urea per hectare, yields are `r sprintf("%.2f", b[["fert_urea"]])` t/ha higher on average, for the same corn type, weather and island group (Part D). For province-years it had not seen, the model's predictions were typically off by about `r sprintf("%.2f", test_rmse)` t/ha. Rainfall and temperature add little.
+4. **A simple model can flag provinces that are likely to be above the national yield.** It labelled `r sprintf("%.1f", 100 * logistic_metrics$accuracy[1])`% of new province-years correctly (Part F). It is better at confirming that a province is below the national yield than at finding those above it.
+5. **The yellow corn farmgate price is expected to stay near its current level, but the forecast is uncertain.** The best estimate for `r format(forecast_table$month[12], "%B %Y")` is `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg, with a likely range of `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg (Part H).
 
-**Recommendations, in brief.** (1) Direct yield-improvement support for yellow corn first to the Visayas, and look for causes other than rainfall. (2) Test, through field demonstrations, whether raising fertilizer application in the lowest-use regions raises yield, because our data show an association, not a cause. (3) Use the logistic model only as a first screen of provinces. (4) Plan 2026 price-related budgets on the forecast range, not the single forecast value, and update the forecast every month. The main limitations are that weather is measured at one point per province, fertilizer is a regional figure, and all results are associations.
+**Recommendations, in brief.** (1) Direct yellow corn yield support first to the Visayas, and look for causes other than rainfall. (2) Test with field demonstrations whether more fertilizer raises yield in the regions that use the least, because our data show that the two go together, not that one causes the other. (3) Use the model in finding 4 only as a first screen of provinces, then confirm in the field. (4) Plan `r format(forecast_table$month[12], "%Y")` price-related budgets on the whole likely range, not the single estimate, and update the forecast every month. The main limitations are that weather is measured at one point per province, fertilizer is a regional figure, and all results show associations, not causes.
 
 # Introduction
 
@@ -317,10 +311,34 @@ kable(no_fertilizer_summary,
 **Strategy: keep as NA, and leave these rows out of the models that use fertilizer.** The `r sum(no_fertilizer_summary$rows)` rows are all in `r paste(unique(no_fertilizer_summary$region_key), collapse = " and ")`, in `r paste(unique(no_fertilizer_summary$year), collapse = " and ")`. PSA's table notes say "No fertilizer data in BARMM for 2017, 2021", so the values were never collected or published. They are not a joining error.
 
 - **Why not impute.** Imputing, for example with BARMM's average for other years, would invent a regional input in exactly the region and years PSA did not survey.
-- **Why not drop the fertilizer variables.** Fertilizer is the strongest predictor of yield (Part D), so dropping it would lose the most informative variable to save 0.9% of the rows.
+- **Why not drop the fertilizer variables.** Urea is the numeric input most correlated with yield (r = `r sprintf("%.3f", predictor_correlations$r[predictor_correlations$predictor == "fert_urea"])`, Part D), and in the regression only croptype has a larger t-value (|t| = `r sprintf("%.1f", abs(final_summary$coefficients["croptypeYellow Corn", "t value"]))` for yellow corn and `r sprintf("%.1f", abs(final_summary$coefficients["fert_urea", "t value"]))` for urea). Dropping the fertilizer variables would lose the most informative input to save `r sprintf("%.1f", 100 * sum(no_fertilizer_summary$rows) / nrow(analysis_data))`% of the rows.
 - **How the rows are used.** They stay in `analysis_data` with their yields, so Parts B and C use them. Parts D to G use the complete cases (`r nrow(analysis_data) - sum(no_fertilizer_summary$rows)` rows).
 
-**Unit.** PSA's OpenSTAT metadata for this table (2E4ECFU0) gives the unit as "Bag of Fifty Kilograms". Urea, Ammosul, Ammophos and Complete are application rates in **50-kg bags per hectare**, while "Others" is in kg per hectare. `fert_urea` is therefore the region's average urea application rate in bags/ha, and "All Grades" adds the bag-based grades to "Others" (kg/ha). PSA does not state a unit for "Area Applied".
+**Unit.** PSA's OpenSTAT metadata for this table (2E4ECFU0) gives the unit as "Bag of Fifty Kilograms". Urea, Ammosul, Ammophos and Complete are application rates in **50-kg bags per hectare**, while "Others" is in kg per hectare. `fert_urea` is therefore the region's average urea application rate in bags/ha. PSA does not state a unit for "Area Applied". What "All Grades" adds up is checked in the table below.
+
+```{r data-all-grades-check}
+# Is PSA's "All Grades" the sum of the four grades (urea, ammosul, ammophos,
+# complete), or the four grades plus "Others"? Only region-years where Others
+# is above 0.02 can tell the two apart; 0.02 allows for PSA's rounding.
+all_grades_check <- fert_region_year |>
+  filter(others > 0.02) |>
+  mutate(four_grades = fert_urea + ammosul + ammophos + complete,
+         period = if_else(year <= 2021, "2010-2021", "2022-2024"),
+         includes_others = abs(fert_all_grades - (four_grades + others)) <= 0.02,
+         four_grades_only = abs(fert_all_grades - four_grades) <= 0.02) |>
+  count(period, includes_others, four_grades_only)
+
+kable(all_grades_check,
+      col.names = c("Years", "Equals four grades + Others", "Equals four grades only",
+                    "Region-years"),
+      caption = "Which sum equals PSA's All Grades, in region-years where Others is above 0.02 (D5)")
+
+# The two periods, for the counts in the text below.
+all_grades_early <- all_grades_check |> filter(period == "2010-2021")
+all_grades_late <- all_grades_check |> filter(period == "2022-2024")
+```
+
+**What "All Grades" adds up.** It is not the same sum in every year. In 2010-2021, All Grades equals the four bag-based grades plus "Others" in `r sum(all_grades_early$n[all_grades_early$includes_others & !all_grades_early$four_grades_only])` of the `r sum(all_grades_early$n)` region-years in the table (`r sum(all_grades_early$n[all_grades_early$includes_others & all_grades_early$four_grades_only])` more matches both sums, and `r sum(all_grades_early$n[!all_grades_early$includes_others & all_grades_early$four_grades_only])` matches the four grades only). So up to 2021 it adds "Others", in kg/ha, to grades in bags/ha. In 2022-2024 it equals the four grades only in `r sum(all_grades_late$n[all_grades_late$four_grades_only & !all_grades_late$includes_others])` of the `r sum(all_grades_late$n)` region-years, so "Others" is left out. All Grades is therefore not one consistent measure over time. This is why the models use urea, not All Grades.
 
 ## Variable types
 
@@ -343,13 +361,38 @@ analysis_data |>
   kable(digits = 2, caption = "Province-years flagged as yield outliers")
 ```
 
+```{r data-outlier-values}
+# Values quoted in the outlier bullets below.
+bulacan_white <- analysis_data$yield_t_ha[analysis_data$province == "Bulacan" &
+                                            analysis_data$croptype == "White Corn"]
+nueva_ecija_yellow <- analysis_data$yield_t_ha[analysis_data$province == "Nueva Ecija" &
+                                                 analysis_data$croptype == "Yellow Corn"]
+region_3 <- fert_region_year |> filter(region_key == "Region III")
+```
+
+```{r data-rain-outliers}
+# Rainfall values above the IQR upper limit of their croptype,
+# counted by island group and year.
+rain_limits <- iqr_table |>
+  filter(variable == "rain_mm") |>
+  select(croptype, upper_limit)
+
+rain_outliers <- analysis_data |>
+  left_join(rain_limits, by = "croptype") |>
+  filter(rain_mm > upper_limit)
+
+kable(count(rain_outliers, island_group, year),
+      col.names = c("Island group", "Year", "Flagged values"),
+      caption = "Rainfall outliers by island group and year")
+```
+
 We **keep every value and cap none**. Every flagged value is plausible, and the IQR rule flags the natural spread of skewed data, not errors.
 
-- **Yield** (`r sum(analysis_data$yield_outlier)` outliers: `r sum(analysis_data$yield_outlier & analysis_data$croptype == "White Corn")` white corn, `r sum(analysis_data$yield_outlier & analysis_data$croptype == "Yellow Corn")` yellow corn). These are white corn in Bulacan (2018, 2022, 2023) and yellow corn in Nueva Ecija (2020, `r sprintf("%.2f", max(analysis_data$yield_t_ha))` t/ha). Both production and area are reported for these rows, and each value matches its province's other years. Bulacan's white corn yield is between 3.3 and 5.1 t/ha in every year, and Nueva Ecija's yellow corn yield is between 6.95 and 7.30 t/ha in every year. These are consistently high-yield provinces, not data-entry errors. We keep them and mark them in `yield_outlier`.
+- **Yield** (`r sum(analysis_data$yield_outlier)` outliers: `r sum(analysis_data$yield_outlier & analysis_data$croptype == "White Corn")` white corn, `r sum(analysis_data$yield_outlier & analysis_data$croptype == "Yellow Corn")` yellow corn). These are white corn in Bulacan (2018, 2022, 2023) and yellow corn in Nueva Ecija (2020, `r sprintf("%.2f", max(analysis_data$yield_t_ha))` t/ha). Both production and area are reported for these rows, and each value matches its province's other years. Bulacan's white corn yield is between `r sprintf("%.1f", min(bulacan_white))` and `r sprintf("%.1f", max(bulacan_white))` t/ha in every year, and Nueva Ecija's yellow corn yield is between `r sprintf("%.2f", min(nueva_ecija_yellow))` and `r sprintf("%.2f", max(nueva_ecija_yellow))` t/ha in every year. These are consistently high-yield provinces, not data-entry errors. We keep them and mark them in `yield_outlier`.
 - **Production and area** (`r sum(iqr_table$n_above[iqr_table$variable == "prod_annual"])` and `r sum(iqr_table$n_above[iqr_table$variable == "area_annual"])` values above the limits). These are the main corn provinces, such as Isabela and Bukidnon. The distributions are strongly right-skewed, so removing them would remove the provinces that matter most. Neither variable is used as a predictor.
-- **Rainfall** (`r sum(iqr_table$n_above[iqr_table$variable == "rain_mm"])` above). These are the wettest capitals, mainly in Caraga (Agusan del Norte, the Surigao provinces, Dinagat Islands). They are real NASA POWER values.
+- **Rainfall** (`r sum(iqr_table$n_above[iqr_table$variable == "rain_mm"])` above; see the table by island group and year above). They fall into two groups. Of these, `r sum(rain_outliers$region_key == "Region XIII")` are in Caraga (Agusan del Norte, Dinagat Islands, Surigao del Norte and Surigao del Sur), the wettest capitals in the data, in 2017 and 2021-2023. The other `r sum(rain_outliers$year == 2020)` are all from 2020, in `r n_distinct(rain_outliers$province[rain_outliers$year == 2020])` Luzon provinces in CAR, Regions I to V and MIMAROPA, so 2020 was unusually wet across much of Luzon. All are real NASA POWER values.
 - **Temperature** (`r sum(iqr_table$n_below[iqr_table$variable == "temp_c"])` below). These are cooler inland and upland capitals, mainly those of Bukidnon, Nueva Vizcaya, Quirino, Sultan Kudarat, Ifugao and Mountain Province. Cool temperatures are real conditions there.
-- **Fertilizer, all grades** (`r sum(iqr_table$n_above[iqr_table$variable == "fert_all_grades"])` above). All of these are Region III in 2015, when PSA's urea rate jumps from 3.78 to 7.28 bags/ha and then stays between 5.9 and 6.5 in 2016-2019. This looks like a level shift, not a typing error, so we keep it. Part E checks its influence.
+- **Fertilizer, all grades** (`r sum(iqr_table$n_above[iqr_table$variable == "fert_all_grades"])` above). All of these are Region III in 2015, when PSA's All Grades total jumps from `r sprintf("%.2f", region_3$fert_all_grades[region_3$year == 2014])` in 2014 to `r sprintf("%.1f", region_3$fert_all_grades[region_3$year == 2015])`, and the urea rate alone from `r sprintf("%.2f", region_3$fert_urea[region_3$year == 2014])` to `r sprintf("%.2f", region_3$fert_urea[region_3$year == 2015])` bags/ha. The urea rate then stays between `r sprintf("%.1f", min(region_3$fert_urea[region_3$year %in% 2016:2019]))` and `r sprintf("%.1f", max(region_3$fert_urea[region_3$year %in% 2016:2019]))` bags/ha in 2016-2019. This looks like a level shift, not a typing error, so we keep it. Part E checks its influence.
 - **Humidity.** No values were flagged.
 
 Part E refits the regression without the most influential rows to show how sensitive the results are to unusual values.
@@ -568,7 +611,7 @@ ggsave(here("figures", "b7_correlation_heatmap.png"), p_heatmap,
 pairs_data <- analysis_data |>
   select(yield_t_ha, rain_mm, temp_c, rh_pct, fert_all_grades)
 pairs_labels <- c("Yield (t/ha)", "Rainfall (mm/year)", "Temperature (°C)",
-                  "Humidity (%)", "Fertilizer, all grades\n(bags/ha; see Part A)")
+                  "Humidity (%)", "Fertilizer, all grades\n(PSA total; see Part A)")
 pairs_colors <- if_else(analysis_data$croptype == "White Corn",
                         "grey60", "goldenrod")
 pairs_title <- "Yield, weather and fertilizer use, 2015-2024"
@@ -628,9 +671,9 @@ kable(island_medians, digits = 2,
 
 1. **Yellow corn is the high-yield crop.** Its median yield is `r sprintf("%.2f", med_yellow)` t/ha, against `r sprintf("%.2f", med_white)` t/ha for white corn (Figure B1). Any comparison of provinces must therefore be made within a croptype.
 2. **Luzon yields the most and the Visayas the least, for both croptypes.** The median yellow corn yield is `r sprintf("%.2f", island_medians$median_yield_t_ha[island_medians$island_group == "Luzon" & island_medians$croptype == "Yellow Corn"])` t/ha in Luzon, `r sprintf("%.2f", island_medians$median_yield_t_ha[island_medians$island_group == "Mindanao" & island_medians$croptype == "Yellow Corn"])` t/ha in Mindanao and `r sprintf("%.2f", island_medians$median_yield_t_ha[island_medians$island_group == "Visayas" & island_medians$croptype == "Yellow Corn"])` t/ha in the Visayas (Figure B2). This pattern is tested formally in Part C.
-3. **Production is concentrated in a few provinces.** `r top_provinces$province[1]` produced `r scales::comma(top_provinces$total_prod[1])` t in 2015-2024 and `r top_provinces$province[2]` produced `r scales::comma(top_provinces$total_prod[2])` t, far ahead of the others (Figure B4). National yields have risen slowly: white corn from `r sprintf("%.2f", national_first_last$yield_2010[1])` to `r sprintf("%.2f", national_first_last$yield_2024[1])` t/ha and yellow corn from `r sprintf("%.2f", national_first_last$yield_2010[2])` to `r sprintf("%.2f", national_first_last$yield_2024[2])` t/ha between 2010 and 2024, with yellow corn nearly flat at about 4.2 t/ha since 2017 (Figure B5).
+3. **Production is concentrated in a few provinces.** `r top_provinces$province[1]` produced `r scales::comma(top_provinces$total_prod[1])` t in 2015-2024 and `r top_provinces$province[2]` produced `r scales::comma(top_provinces$total_prod[2])` t, far ahead of the others (Figure B4). National yields have risen slowly: white corn from `r sprintf("%.2f", national_first_last$yield_2010[1])` to `r sprintf("%.2f", national_first_last$yield_2024[1])` t/ha and yellow corn from `r sprintf("%.2f", national_first_last$yield_2010[2])` to `r sprintf("%.2f", national_first_last$yield_2024[2])` t/ha between 2010 and 2024, with yellow corn nearly flat at about `r sprintf("%.1f", mean(national_corn$yield_t_ha[national_corn$croptype == "Yellow Corn" & national_corn$year >= 2017]))` t/ha since 2017 (Figure B5).
 4. **Fertilizer, not rainfall, moves with yield.** The correlation between annual rainfall and yield is weak: r = `r sprintf("%.2f", r_white)` for white corn and `r sprintf("%.2f", r_yellow)` for yellow corn (Figure B3). Yield correlates much more strongly with the regional urea rate, r = `r sprintf("%.2f", cor_matrix["yield_t_ha", "fert_urea"])` (Figure B7). This is a correlation only, and fertilizer is measured by region, not by province.
-5. **The farmgate price rose by about half over 16 years, with a spike in 2022-2023.** The price went from `r sprintf("%.2f", price_first)` PHP/kg in January 2010 to `r sprintf("%.2f", price_last)` PHP/kg in December 2025, and peaked at `r sprintf("%.2f", price_peak$price_php_kg)` PHP/kg in `r format(price_peak$date, "%B %Y")` (Figure B6). Part H models this series.
+5. **The farmgate price rose by `r sprintf("%.0f", 100 * (price_last / price_first - 1))`% over `r n_distinct(format(price_monthly$date, "%Y"))` years, with a spike in 2022-2023.** The price went from `r sprintf("%.2f", price_first)` PHP/kg in January 2010 to `r sprintf("%.2f", price_last)` PHP/kg in December 2025, and peaked at `r sprintf("%.2f", price_peak$price_php_kg)` PHP/kg in `r format(price_peak$date, "%B %Y")` (Figure B6). Part H models this series.
 
 # Part C. Hypothesis Testing
 
@@ -655,7 +698,7 @@ The parametric test is Welch's two-sample t-test (`t.test()`). The guide's test 
 
 We compare the mean of one numeric outcome (yield) between two groups (croptypes), so a two-sample t-test fits. We use Welch's version because the two standard deviations are clearly different (`r sprintf("%.2f", c1_normality$sd_yield[1])` against `r sprintf("%.2f", c1_normality$sd_yield[2])` t/ha), and Welch's test does not assume equal variances.
 
-**Which result we rely on:** Welch's t-test, backed by the Wilcoxon test. Step 3 rejects normality in both groups, but each group has more than 750 rows. With samples this large, the sampling distribution of the mean is close to normal (central limit theorem), so Welch's test stays valid. The Wilcoxon rank-sum test, which does not need normality, serves as the confirmation. Because most province-years have both croptypes, the paired t-test is a further check. If all three agree, the conclusion does not depend on which test we choose.
+**Which result we rely on:** Welch's t-test, backed by the Wilcoxon test. Step 3 rejects normality in both groups, but each group has at least `r min(c1_normality$n)` rows. With samples this large, the sampling distribution of the mean is close to normal (central limit theorem), so Welch's test stays valid. The Wilcoxon rank-sum test, which does not need normality, serves as the confirmation. Because most province-years have both croptypes, the paired t-test is a further check. If all three agree, the conclusion does not depend on which test we choose.
 
 ### Step 3. Assumption checks
 
@@ -786,7 +829,7 @@ kable(c1_means, digits = 3,
 
 At α = `r alpha`: Welch's t-test, **`r c1_results$decision[1]`** (t = `r sprintf("%.2f", c1_results$statistic[1])`, df = `r sprintf("%.1f", c1_results$df[1])`, `r p_value_sentence(c1_results$p_value[1])`, Cohen's d = `r sprintf("%.2f", c1_results$effect_size[1])`); Wilcoxon rank-sum test, **`r c1_results$decision[2]`** (`r p_value_sentence(c1_results$p_value[2])`, rank-biserial r = `r sprintf("%.2f", c1_results$effect_size[2])`); paired check, **`r c1_results$decision[3]`** (`r p_value_sentence(c1_results$p_value[3])`).
 
-Yellow corn yields clearly more than white corn: an average of `r sprintf("%.2f", c1_welch$estimate[2])` t/ha against `r sprintf("%.2f", c1_welch$estimate[1])` t/ha, a gap of `r sprintf("%.2f", abs(c1_welch$estimate[1] - c1_welch$estimate[2]))` t/ha per hectare (95% CI `r sprintf("%.2f", abs(c1_welch$conf.int[2]))` to `r sprintf("%.2f", abs(c1_welch$conf.int[1]))`). All three tests agree. The effect is very large (Cohen's d = `r sprintf("%.2f", abs(c1_results$effect_size[1]))`), and the gap is about the same within the same province and year (paired difference `r sprintf("%.2f", abs(c1_paired$estimate))` t/ha). The two croptypes should therefore be planned and compared separately.
+Yellow corn yields clearly more than white corn: an average of `r sprintf("%.2f", c1_welch$estimate[2])` t/ha against `r sprintf("%.2f", c1_welch$estimate[1])` t/ha, a gap of `r sprintf("%.2f", abs(c1_welch$estimate[1] - c1_welch$estimate[2]))` t/ha (95% CI `r sprintf("%.2f", abs(c1_welch$conf.int[2]))` to `r sprintf("%.2f", abs(c1_welch$conf.int[1]))`). All three tests agree. The effect is very large (Cohen's d = `r sprintf("%.2f", abs(c1_results$effect_size[1]))`), and the gap is about the same within the same province and year (paired difference `r sprintf("%.2f", abs(c1_paired$estimate))` t/ha). The two croptypes should therefore be planned and compared separately.
 
 ## Test 2. Yellow corn yield in Luzon, Visayas and Mindanao (three groups)
 
@@ -807,7 +850,7 @@ The parametric test is one-way ANOVA (`aov()`) followed by Tukey's HSD (`TukeyHS
 
 We compare the mean of one numeric outcome across three groups, so one-way ANOVA is the parametric test. Tukey's HSD then shows which pairs differ while keeping the overall error rate at 5%. We use yellow corn only, because Test 1 showed that the croptypes differ, and mixing them would blur the island-group comparison.
 
-**Which result we rely on:** the Kruskal-Wallis test with Holm-adjusted pairwise Wilcoxon tests. Step 3 rejects both ANOVA assumptions, normality and equal variances, and unequal variances matter more here because the groups have very different sizes (373, 154 and 236 rows). The ANOVA and Tukey results are reported as a check: the conclusion is the same either way.
+**Which result we rely on:** the Kruskal-Wallis test with Holm-adjusted pairwise Wilcoxon tests. Step 3 rejects both ANOVA assumptions, normality and equal variances, and unequal variances matter more here because the groups have very different sizes (`r c2_group_means$n[1]` rows in Luzon, `r c2_group_means$n[2]` in the Visayas and `r c2_group_means$n[3]` in Mindanao). The ANOVA and Tukey results are reported as a check: the conclusion is the same either way.
 
 ### Step 3. Assumption checks
 
@@ -857,10 +900,23 @@ ggsave(here("figures", "c2_qq_anova_residuals.png"), p_c2_qq,
        width = 8, height = 5, dpi = 150)
 ```
 
+```{r c2-spread}
+# Spread of yellow corn yield in each island group: the standard deviation,
+# the IQR (the height of the box in Figure B2) and the range.
+c2_spread <- yellow_corn |>
+  group_by(island_group) |>
+  summarise(n = n(), sd = sd(yield_t_ha), iqr = IQR(yield_t_ha),
+            range = max(yield_t_ha) - min(yield_t_ha))
+
+kable(c2_spread, digits = 2,
+      col.names = c("Island group", "n", "SD (t/ha)", "IQR (t/ha)", "Range (t/ha)"),
+      caption = "Spread of yellow corn yield by island group")
+```
+
 Figure B2 in Part B shows the spread of yellow corn yield in each island group.
 
 - **Normality of the residuals.** Shapiro-Wilk `r p_value_sentence(c2_shapiro$p.value)`, so normality is rejected. The Q-Q plot (Figure C2) stays close to the line in the middle and bends away in both tails.
-- **Equal variances.** Levene's test `r p_value_sentence(c2_levene[["Pr(>F)"]][1])`, so equal variances are rejected. Figure B2 shows a wider spread of yellow corn yields in Luzon and Mindanao than in the Visayas.
+- **Equal variances.** Levene's test `r p_value_sentence(c2_levene[["Pr(>F)"]][1])`, so equal variances are rejected. The spread table above shows how the groups differ. Mindanao has the narrowest spread on every measure (SD `r sprintf("%.2f", c2_spread$sd[c2_spread$island_group == "Mindanao"])` t/ha, IQR `r sprintf("%.2f", c2_spread$iqr[c2_spread$island_group == "Mindanao"])` t/ha). Luzon has the largest SD and range (`r sprintf("%.2f", c2_spread$sd[c2_spread$island_group == "Luzon"])` and `r sprintf("%.2f", c2_spread$range[c2_spread$island_group == "Luzon"])` t/ha). Luzon and the Visayas have about the same box height in Figure B2 (IQR `r sprintf("%.2f", c2_spread$iqr[c2_spread$island_group == "Luzon"])` and `r sprintf("%.2f", c2_spread$iqr[c2_spread$island_group == "Visayas"])` t/ha).
 
 Both assumptions fail, so the rank-based Kruskal-Wallis test is the main result.
 
@@ -936,7 +992,7 @@ kable(c2_group_means, digits = 2,
 
 At α = `r alpha`: one-way ANOVA, **`r c2_results$decision[1]`** (F = `r sprintf("%.2f", c2_results$statistic[1])`, df = `r c2_results$df[1]`, `r p_value_sentence(c2_results$p_value[1])`, η² = `r sprintf("%.3f", c2_results$effect_size[1])`); Kruskal-Wallis test, **`r c2_results$decision[2]`** (χ² = `r sprintf("%.2f", c2_results$statistic[2])`, df = `r c2_results$df[2]`, `r p_value_sentence(c2_results$p_value[2])`, ε² = `r sprintf("%.3f", c2_results$effect_size[2])`).
 
-Yellow corn yield differs between all three island groups: Luzon averages `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha, Mindanao `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha and the Visayas `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha. Every pair is significantly different in both the Tukey and the pairwise Wilcoxon tables (all adjusted p < 0.001). Island group explains about a fifth of the variation in yellow corn yield (η² = `r sprintf("%.3f", c2_results$effect_size[1])`, ε² = `r sprintf("%.3f", c2_results$effect_size[2])`), so the Visayas has the largest gap to close: about `r sprintf("%.1f", abs(c2_tukey$diff[1]))` t/ha below Luzon.
+Yellow corn yield differs between all three island groups: Luzon averages `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha, Mindanao `r sprintf("%.2f", c2_group_means$mean_yield[3])` t/ha and the Visayas `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha. Every pair is significantly different in both the Tukey and the pairwise Wilcoxon tables (largest adjusted `r p_value_sentence(max(c2_tukey[["p adj"]], c2_pairwise$p.value, na.rm = TRUE))`). Island group explains about `r sprintf("%.0f", 100 * c2_results$effect_size[1])`% of the variation in yellow corn yield (η² = `r sprintf("%.3f", c2_results$effect_size[1])`, ε² = `r sprintf("%.3f", c2_results$effect_size[2])`), so the Visayas has the largest gap to close: about `r sprintf("%.1f", abs(c2_tukey$diff[1]))` t/ha below Luzon.
 
 ## Test 3. Rainfall and yield (two numeric variables)
 
@@ -1205,7 +1261,7 @@ Yield is in t/ha. Yellow = 1 for yellow corn and 0 for white corn. Rain₁₀₀
 | Mindanao (vs Luzon) | `r sprintf("%+.3f", b[["island_groupMindanao"]])` t/ha | Mindanao yields `r sprintf("%.3f", b[["island_groupMindanao"]])` t/ha more than Luzon under the same conditions, which is just significant (`r p_value_sentence(final_summary$coefficients["island_groupMindanao", 4])`). |
 | Intercept | `r sprintf("%.3f", b[["(Intercept)"]])` t/ha | This is the predicted white corn yield in Luzon with 0 mm of rain, 0 °C and no urea. These values are outside the data, so the intercept has no practical meaning. |
 
-The urea coefficient is about the same as in the simple regression. The large Visayas gap in Test 2 mostly disappears in this model: the Visayas provinces' regional urea rate averages 1.69 bags/ha against 3.76 in Luzon, so much of their lower yield goes with lower fertilizer use. All effects are associations, and urea is a regional figure.
+The urea coefficient is about the same as in the simple regression. The large Visayas gap in Test 2 mostly disappears in this model: the Visayas provinces' regional urea rate averages `r sprintf("%.2f", mean(model_data$fert_urea[model_data$island_group == "Visayas"]))` bags/ha against `r sprintf("%.2f", mean(model_data$fert_urea[model_data$island_group == "Luzon"]))` in Luzon, so much of their lower yield goes with lower fertilizer use. All effects are associations, and urea is a regional figure.
 
 ## Evaluation on the test set and on D4
 
@@ -1271,7 +1327,7 @@ ggsave(here("figures", "d2_predicted_vs_actual.png"), p_predicted_actual,
 
 Test set: RMSE = `r sprintf("%.3f", test_rmse)` t/ha, MAE = `r sprintf("%.3f", test_mae)` t/ha. D4 (2010-2014): RMSE = `r sprintf("%.3f", validation_rmse)` t/ha, a change of `r sprintf("%+.3f", rmse_change)` t/ha (`r sprintf("%+.1f", rmse_change_pct)`%) from the test set.
 
-- **Test set.** On the `r nrow(test_data)` test rows, which the model did not see, predictions miss the actual yield by `r sprintf("%.2f", test_mae)` t/ha on average (MAE), and the RMSE is `r sprintf("%.2f", test_rmse)` t/ha. The RMSE is larger because it weighs big misses more. Compared with mean yields of about 2.1 t/ha (white corn) and 3.8 t/ha (yellow corn), this error is good enough to rank provinces and spot unusually low yields. It is not precise enough to predict one province's harvest.
+- **Test set.** On the `r nrow(test_data)` test rows, which the model did not see, predictions miss the actual yield by `r sprintf("%.2f", test_mae)` t/ha on average (MAE), and the RMSE is `r sprintf("%.2f", test_rmse)` t/ha. The RMSE is larger because it weighs big misses more. Compared with mean yields of about `r sprintf("%.1f", c1_welch$estimate[1])` t/ha (white corn) and `r sprintf("%.1f", c1_welch$estimate[2])` t/ha (yellow corn), this error is good enough to rank provinces and spot unusually low yields. It is not precise enough to predict one province's harvest.
 - **Overfitting.** The training RMSE (`r sprintf("%.3f", regression_metrics$rmse[1])` t/ha) is close to the test RMSE, so the model is not overfitted.
 - **Other years (D4).** On 2010-2014, which the model never saw, the RMSE is `r sprintf("%.3f", validation_rmse)` t/ha, a change of `r sprintf("%+.3f", rmse_change)` t/ha (`r sprintf("%+.1f", rmse_change_pct)`%) from the test set. The relationships therefore held in the five earlier years too.
 - **Caution.** The random 70/30 split puts the same provinces in both sets, so the test error may be slightly optimistic for a province the model has never seen. D4 is a stronger check, because it is a different time period.
@@ -1359,7 +1415,7 @@ kable(e_vif, digits = 3,
 | Normality of residuals | **Met** | Shapiro-Wilk W = `r sprintf("%.3f", e_shapiro$statistic)`, `r p_value_sentence(e_shapiro$p.value)`, and the Q-Q points lie on the line. |
 | Equal variance | **Not met** | Breusch-Pagan `r p_value_sentence(e_bp$p.value)`. The scale-location plot rises from left to right: errors are larger for higher predicted yields, which is mostly yellow corn. The coefficients are still unbiased, but the usual standard errors and p-values may be wrong, so we refit with robust SEs below. |
 | Multicollinearity | **Met** | Largest GVIF = `r sprintf("%.2f", largest_vif)` (island group), well below 5. |
-| Influential points | **Rule flags some rows, none dominant** | `r n_influential` of `r nrow(train_data)` rows (`r sprintf("%.1f", 100 * n_influential / nrow(train_data))`%) have Cook's D above 4/n = `r sprintf("%.4f", cooks_limit)`. The largest is only `r sprintf("%.4f", max(cooks_d))`, far below 1, so no single row drives the model. Three of the ten most influential rows are Region III provinces in 2015 (Aurora, Zambales and Nueva Ecija), the region-year with the highest urea rate (Part A). |
+| Influential points | **Rule flags some rows, none dominant** | `r n_influential` of `r nrow(train_data)` rows (`r sprintf("%.1f", 100 * n_influential / nrow(train_data))`%) have Cook's D above 4/n = `r sprintf("%.4f", cooks_limit)`. The largest is only `r sprintf("%.4f", max(cooks_d))`, far below 1, so no single row drives the model. Of the 10 most influential rows, `r nrow(influential_region_3)` are Region III provinces in 2015 (`r knitr::combine_words(influential_region_3$province, oxford_comma = FALSE)`), the region-year with the highest urea rate (Part A). |
 
 ## Refits
 
@@ -1411,6 +1467,13 @@ kable(influential_rows, digits = 3,
                     "Temperature (°C)", "Urea (bags/ha)", "Cook's D"),
       caption = "The 10 most influential training rows (largest Cook's distance)")
 
+# The rows of this table from Region III in 2015, the region-year with the
+# highest urea rate (Part A), for the "Influential points" row of the checks
+# table above.
+influential_region_3 <- influential_rows |>
+  filter(year == 2015,
+         province %in% analysis_data$province[analysis_data$region_key == "Region III"])
+
 # Refit without the rows above 4/n and compare the coefficients.
 model_without_influential <- lm(formula(final_model),
                                 data = train_data[cooks_d <= cooks_limit, ])
@@ -1426,7 +1489,7 @@ tibble(term = names(coef(final_model)),
 
 **We keep the original model (yield in t/ha) and report it with robust HC3 standard errors.**
 
-- **Robust SEs.** These fix the one failed check, unequal variance, without changing the coefficients or predictions. With robust SEs, croptype and urea stay significant (p < 0.001), Mindanao stays significant (robust `r p_value_sentence(robust_test["island_groupMindanao", 4])`), and rainfall, temperature and Visayas stay non-significant (robust p = `r sprintf("%.3f", robust_test["rain_100mm", 4])`, `r sprintf("%.3f", robust_test["temp_c", 4])` and `r sprintf("%.3f", robust_test["island_groupVisayas", 4])`). **No conclusion changes.**
+- **Robust SEs.** These fix the one failed check, unequal variance, without changing the coefficients or predictions. With robust SEs, croptype and urea stay significant (robust `r p_value_sentence(max(robust_test[c("croptypeYellow Corn", "fert_urea"), 4]))`), Mindanao stays significant (robust `r p_value_sentence(robust_test["island_groupMindanao", 4])`), and rainfall, temperature and Visayas stay non-significant (robust p = `r sprintf("%.3f", robust_test["rain_100mm", 4])`, `r sprintf("%.3f", robust_test["temp_c", 4])` and `r sprintf("%.3f", robust_test["island_groupVisayas", 4])`). **No conclusion changes.**
 - **Log model.** We reject the log(yield) model because it makes the checks worse, not better: Shapiro-Wilk `r p_value_sentence(log_shapiro$p.value)` and Breusch-Pagan `r p_value_sentence(log_bp$p.value)`. It would also make the coefficients harder to explain.
 - **Without the influential rows.** Refitting without the `r n_influential` rows changes the coefficients only modestly. Urea goes from `r sprintf("%.3f", coef(final_model)[["fert_urea"]])` to `r sprintf("%.3f", coef(model_without_influential)[["fert_urea"]])`, and Mindanao from `r sprintf("%.3f", coef(final_model)[["island_groupMindanao"]])` to `r sprintf("%.3f", coef(model_without_influential)[["island_groupMindanao"]])`, keeping their signs and significance. One result is fragile: rainfall becomes significant (`r p_value_sentence(summary(model_without_influential)$coefficients["rain_100mm", 4])`) without these rows. We do not drop the rows, because they are real observations (Part A). We therefore treat the rainfall effect as **not established** and do not base any recommendation on it.
 
@@ -1436,7 +1499,7 @@ tibble(term = names(coef(final_model)),
 
 - **Missing data in the poorest-documented areas.** BARMM loses `r sum(is.na(analysis_data$fert_urea))` rows to missing fertilizer data, and Davao City and Zamboanga City lose `r sum(no_weather_summary$rows)` rows to missing weather. Basilan, Sulu and Tawi-Tawi report no yellow corn at all. These are areas where corn programs may matter most, but they are thinnest in our models.
 - **Proxy measures.** Weather is measured at one point per province, its capital, not across its farms. This matters most in large or mountainous provinces. Fertilizer use is a regional average given to every province in the region. A province that applies little fertilizer in a high-use region therefore looks well supplied.
-- **How this could be misused.** Reading the urea coefficient as "more fertilizer raises yield by 0.5 t/ha everywhere" could justify input subsidies that do not work, or that favour regions already applying more. Ranking provinces on predicted yield could also label under-measured provinces as poor performers.
+- **How this could be misused.** Reading the urea coefficient as "more fertilizer raises yield by `r sprintf("%.1f", b[["fert_urea"]])` t/ha everywhere" could justify input subsidies that do not work, or that favour regions already applying more. Ranking provinces on predicted yield could also label under-measured provinces as poor performers.
 
 **What we did and recommend.** We kept the excluded rows visible in Part A instead of silently dropping them. We report all effects as associations and use robust SEs. We recommend that the model be used only to *prioritize which provinces to look at more closely*, never to deny support, and that BARMM and other low-coverage areas be assessed with field data before any decision.
 
@@ -1519,7 +1582,7 @@ Each odds ratio (OR) holds the other predictors constant. An OR above 1 raises, 
 
 - **Urea: OR = `r sprintf("%.3f", odds_ratios["fert_urea", "OR"])`** (95% CI `r sprintf("%.3f", odds_ratios["fert_urea", 2])` to `r sprintf("%.3f", odds_ratios["fert_urea", 3])`). Each additional 50-kg bag of urea per hectare in the region's average rate multiplies the odds of an above-national yield by about `r sprintf("%.2f", odds_ratios["fert_urea", "OR"])`, that is, it nearly triples them. The interval is far above 1, so this is the clearest effect.
 - **Temperature: OR = `r sprintf("%.3f", odds_ratios["temp_c", "OR"])` per °C** (95% CI `r sprintf("%.3f", odds_ratios["temp_c", 2])` to `r sprintf("%.3f", odds_ratios["temp_c", 3])`). Each 1 °C warmer capital lowers the odds by about `r sprintf("%.0f", 100 * (1 - odds_ratios["temp_c", "OR"]))`%.
-- **Yellow corn: OR = `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", "OR"])`** (95% CI `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 2])` to `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 3])`). Yellow corn rows have about `r sprintf("%.0f", 100 * (1 - odds_ratios["croptypeYellow Corn", "OR"]))`% lower odds than white corn rows of being above *their own* national yield. This does not mean yellow corn yields less. The national yield is weighted by area, and the largest yellow corn provinces have high yields, so the national yellow corn yield (3.97 to 4.24 t/ha in 2015-2024) sits above the typical province (median `r sprintf("%.2f", med_yellow)` t/ha), and fewer provinces exceed it (`r sprintf("%.1f", 100 * mean(logistic_data$high_yield[logistic_data$croptype == "Yellow Corn"]))`% against `r sprintf("%.1f", 100 * mean(logistic_data$high_yield[logistic_data$croptype == "White Corn"]))`% for white corn).
+- **Yellow corn: OR = `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", "OR"])`** (95% CI `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 2])` to `r sprintf("%.3f", odds_ratios["croptypeYellow Corn", 3])`). Yellow corn rows have about `r sprintf("%.0f", 100 * (1 - odds_ratios["croptypeYellow Corn", "OR"]))`% lower odds than white corn rows of being above *their own* national yield. This does not mean yellow corn yields less. The national yield is weighted by area, and the largest yellow corn provinces have high yields, so the national yellow corn yield (`r sprintf("%.2f", min(national_corn$yield_t_ha[national_corn$croptype == "Yellow Corn" & national_corn$year >= 2015]))` to `r sprintf("%.2f", max(national_corn$yield_t_ha[national_corn$croptype == "Yellow Corn" & national_corn$year >= 2015]))` t/ha in 2015-2024) sits above the typical province (median `r sprintf("%.2f", med_yellow)` t/ha), and fewer provinces exceed it (`r sprintf("%.1f", 100 * mean(logistic_data$high_yield[logistic_data$croptype == "Yellow Corn"]))`% against `r sprintf("%.1f", 100 * mean(logistic_data$high_yield[logistic_data$croptype == "White Corn"]))`% for white corn).
 - **Not significant:** rainfall, Visayas and Mindanao. Their 95% intervals include 1.
 
 ## Predictions on the test set
@@ -1599,10 +1662,10 @@ On the test set: accuracy = `r sprintf("%.3f", logistic_metrics$accuracy[1])`, s
 
 The **positive class (1)** is "above the national yield". In the `r nrow(logistic_test)` test rows, the model found `r logistic_cm$table["1", "1"]` true positives, `r logistic_cm$table["0", "0"]` true negatives, `r logistic_cm$table["1", "0"]` false positives and `r logistic_cm$table["0", "1"]` false negatives.
 
-- **Accuracy** (`r sprintf("%.3f", logistic_metrics$accuracy[1])`). The model labels about 3 in 4 test province-years correctly. Always guessing the larger class ("not above") would score `r sprintf("%.3f", logistic_cm$overall[["AccuracyNull"]])`, so the model adds real information.
-- **Sensitivity** (`r sprintf("%.3f", logistic_metrics$sensitivity[1])`). It finds about two thirds of the province-years that really are above the national yield.
-- **Specificity** (`r sprintf("%.3f", logistic_metrics$specificity[1])`). It correctly labels about 4 in 5 of those that are not above.
-- **Precision** (`r sprintf("%.3f", logistic_metrics$precision[1])`). When it says "above", it is right about 73% of the time.
+- **Accuracy** (`r sprintf("%.3f", logistic_metrics$accuracy[1])`). The model labels `r sprintf("%.0f", 100 * logistic_metrics$accuracy[1])`% of the test province-years correctly. Always guessing the larger class ("not above") would score `r sprintf("%.3f", logistic_cm$overall[["AccuracyNull"]])`, so the model adds real information.
+- **Sensitivity** (`r sprintf("%.3f", logistic_metrics$sensitivity[1])`). It finds `r sprintf("%.0f", 100 * logistic_metrics$sensitivity[1])`% of the province-years that really are above the national yield.
+- **Specificity** (`r sprintf("%.3f", logistic_metrics$specificity[1])`). It correctly labels `r sprintf("%.0f", 100 * logistic_metrics$specificity[1])`% of those that are not above.
+- **Precision** (`r sprintf("%.3f", logistic_metrics$precision[1])`). When it says "above", it is right about `r sprintf("%.0f", 100 * logistic_metrics$precision[1])`% of the time.
 
 **Which error costs more.** For a program that targets support to provinces *below* the national yield, a **false positive** is the costlier error: a struggling province is labelled "above" and may be passed over for support. A false negative only sends support to a province that did not need it, which wastes budget but does not leave farmers behind. The model's specificity (`r sprintf("%.3f", logistic_metrics$specificity[1])`) is therefore the most important metric. It is higher than the sensitivity, which suits this use.
 
@@ -1627,7 +1690,8 @@ ancova_data <- model_data |> filter(croptype == "Yellow Corn")
 ```{r g-slopes-check}
 # In lm(Y ~ group * covariate), the group x covariate interaction should not
 # be significant. Two covariates are checked: urea fertilizer use (the
-# strongest predictor in Part D) and annual rainfall (from D2).
+# numeric predictor most correlated with yield in Part D) and annual
+# rainfall (from D2).
 slopes_urea <- lm(yield_t_ha ~ island_group * fert_urea, data = ancova_data)
 slopes_rain <- lm(yield_t_ha ~ island_group * rain_100mm, data = ancova_data)
 slopes_urea_anova <- Anova(slopes_urea, type = 2)
@@ -1749,9 +1813,9 @@ $$
 
 - **Rainfall.** It is not related to yellow corn yield once island group is in the model (`r p_value_sentence(ancova_table[["Pr(>F)"]][1])`; slope `r sprintf("%.4f", a[["rain_100mm"]])` t/ha per 100 mm).
 - **Island group.** It remains highly significant (`r p_value_sentence(ancova_table[["Pr(>F)"]][2])`).
-- **Means.** The adjusted means (`r sprintf("%.3f", means_comparison$adjusted_mean[1])`, `r sprintf("%.3f", means_comparison$adjusted_mean[2])` and `r sprintf("%.3f", means_comparison$adjusted_mean[3])` t/ha for Luzon, the Visayas and Mindanao) are within 0.003 t/ha of the raw means (`r sprintf("%.3f", means_comparison$raw_mean[1])`, `r sprintf("%.3f", means_comparison$raw_mean[2])` and `r sprintf("%.3f", means_comparison$raw_mean[3])` t/ha). All three pairs still differ (p < 0.001).
+- **Means.** The adjusted means (`r sprintf("%.3f", means_comparison$adjusted_mean[1])`, `r sprintf("%.3f", means_comparison$adjusted_mean[2])` and `r sprintf("%.3f", means_comparison$adjusted_mean[3])` t/ha for Luzon, the Visayas and Mindanao) are within `r sprintf("%.3f", ceiling(1000 * max(abs(means_comparison$difference))) / 1000)` t/ha of the raw means (`r sprintf("%.3f", means_comparison$raw_mean[1])`, `r sprintf("%.3f", means_comparison$raw_mean[2])` and `r sprintf("%.3f", means_comparison$raw_mean[3])` t/ha). All three pairs still differ (largest adjusted `r p_value_sentence(max(as.data.frame(pairs(adjusted_means))$p.value))`).
 - **What this means.** Luzon does receive the most rain (`r scales::comma(round(means_comparison$mean_rain_mm[1]))` mm on average), but that is not why its yields are higher. The island-group gap must come from other factors, such as fertilizer, seed, irrigation or soil, which this ANCOVA does not include.
-- **Note.** The ANCOVA uses the `r nrow(ancova_data)` yellow corn rows with fertilizer data, 4 fewer than Test 2, so its raw means differ slightly from Test 2's.
+- **Note.** The ANCOVA uses the `r nrow(ancova_data)` yellow corn rows with fertilizer data, `r nrow(yellow_corn) - nrow(ancova_data)` fewer than Test 2, so its raw means differ slightly from Test 2's.
 
 # Part H. Time-Series Forecasting
 
@@ -1799,13 +1863,15 @@ trend_table <- tibble(month = price_monthly |> arrange(date) |> pull(date),
   filter(!is.na(trend))
 trend_first <- trend_table |> slice_head(n = 1)
 trend_last <- trend_table |> slice_tail(n = 1)
+trend_peak <- trend_table |> slice_max(trend, n = 1)
+trend_before_2021 <- trend_table |> filter(month < as.Date("2021-01-01"))
 highest_month <- seasonal_effects |> slice_max(seasonal_effect, n = 1)
 lowest_month <- seasonal_effects |> slice_min(seasonal_effect, n = 1)
 random_sd <- sd(price_decomposition$random, na.rm = TRUE)
 ```
 
-- **Trend.** The trend (a 12-month moving average) rises from `r sprintf("%.2f", trend_first$trend)` PHP/kg in `r format(trend_first$month, "%B %Y")` to `r sprintf("%.2f", trend_last$trend)` PHP/kg in `r format(trend_last$month, "%B %Y")`, an increase of about a third. The rise is not steady: the trend is roughly flat at 11 to 14 PHP/kg until 2020, climbs to about 18 PHP/kg by late 2022, and then falls back through 2024.
-- **Seasonal pattern.** The pattern is small but regular. Prices tend to be highest in `r highest_month$month` (`r sprintf("%+.3f", highest_month$seasonal_effect)` PHP/kg against the trend) and lowest in `r lowest_month$month` (`r sprintf("%+.3f", lowest_month$seasonal_effect)` PHP/kg), with above-trend prices from February to June and below-trend prices from July to December. The full swing is under 1 PHP/kg.
+- **Trend.** The trend (a 12-month moving average) rises from `r sprintf("%.2f", trend_first$trend)` PHP/kg in `r format(trend_first$month, "%B %Y")` to `r sprintf("%.2f", trend_last$trend)` PHP/kg in `r format(trend_last$month, "%B %Y")`, an increase of `r sprintf("%.0f", 100 * (trend_last$trend / trend_first$trend - 1))`%. The rise is not steady: the trend stays between `r sprintf("%.1f", min(trend_before_2021$trend))` and `r sprintf("%.1f", max(trend_before_2021$trend))` PHP/kg until 2020, climbs to a peak of `r sprintf("%.2f", trend_peak$trend)` PHP/kg in `r format(trend_peak$month, "%B %Y")`, and then falls back through 2024.
+- **Seasonal pattern.** The pattern is small but regular. Prices tend to be highest in `r highest_month$month` (`r sprintf("%+.3f", highest_month$seasonal_effect)` PHP/kg against the trend) and lowest in `r lowest_month$month` (`r sprintf("%+.3f", lowest_month$seasonal_effect)` PHP/kg), with above-trend prices from February to June and below-trend prices from July to December. The full swing between these two months is only `r sprintf("%.2f", highest_month$seasonal_effect - lowest_month$seasonal_effect)` PHP/kg.
 - **Random part.** The random part has an SD of `r sprintf("%.3f", random_sd)` PHP/kg, larger than any single seasonal effect.
 
 For a decision-maker, this means that the price level (trend) and unexpected shocks matter much more than the time of year.
@@ -1917,16 +1983,45 @@ tibble(loss = c("Squared errors", "Absolute errors"),
         caption = "Diebold-Mariano test, ARIMA vs seasonal naive, 2025 test months")
 ```
 
+```{r h-price-values}
+# Prices quoted in the text of Part H.
+price_jun_2024 <- price_monthly$price_php_kg[price_monthly$date == as.Date("2024-06-01")]
+price_jul_2024 <- price_monthly$price_php_kg[price_monthly$date == as.Date("2024-07-01")]
+```
+
+```{r h-test-months}
+# ARIMA's forecast for each 2025 test month against the actual price.
+# error = actual - forecast, so a positive error means the forecast was too low.
+h_test_months <- tibble(
+  month = month.name[cycle(price_test)],
+  actual = as.numeric(price_test),
+  forecast = as.numeric(forecast_arima$mean),
+  error = actual - forecast,
+  error_pct = 100 * error / actual,
+  inside_80 = actual >= forecast_arima$lower[, "80%"] & actual <= forecast_arima$upper[, "80%"],
+  inside_95 = actual >= forecast_arima$lower[, "95%"] & actual <= forecast_arima$upper[, "95%"]
+)
+
+kable(h_test_months, digits = 2,
+      col.names = c("Month (2025)", "Actual (PHP/kg)", "ARIMA forecast (PHP/kg)",
+                    "Error (PHP/kg)", "Error (%)", "Inside 80% interval", "Inside 95% interval"),
+      caption = "ARIMA forecast errors in the 2025 test months")
+
+# The same 80% check for the seasonal naive model, for the comparison in the
+# text below.
+snaive_inside_80 <- sum(price_test >= forecast_snaive$lower[, "80%"] &
+                          price_test <= forecast_snaive$upper[, "80%"])
+```
+
 **We choose ARIMA, with RMSE as the main criterion. The decision should be stated as a close call.**
 
-ARIMA has the lowest RMSE (`r sprintf("%.3f", model_accuracy$rmse[3])` PHP/kg) and seasonal naive the lowest MAPE (`r sprintf("%.2f", model_accuracy$mape[1])`%, against `r sprintf("%.2f", model_accuracy$mape[3])`% for ARIMA). ETS is worst on both. The two leaders differ by only `r sprintf("%.3f", model_accuracy$rmse[1] - model_accuracy$rmse[3])` PHP/kg in RMSE and `r sprintf("%.2f", model_accuracy$mape[3] - model_accuracy$mape[1])` percentage points in MAPE. A Diebold-Mariano test on the 12 test months finds no significant difference (table above, p well above 0.05). On accuracy alone, the two are tied.
+ARIMA has the lowest RMSE (`r sprintf("%.3f", model_accuracy$rmse[3])` PHP/kg) and seasonal naive the lowest MAPE (`r sprintf("%.2f", model_accuracy$mape[1])`%, against `r sprintf("%.2f", model_accuracy$mape[3])`% for ARIMA). ETS is worst on both. The two leaders differ by only `r sprintf("%.3f", model_accuracy$rmse[1] - model_accuracy$rmse[3])` PHP/kg in RMSE and `r sprintf("%.2f", model_accuracy$mape[3] - model_accuracy$mape[1])` percentage points in MAPE. A Diebold-Mariano test on the `r length(price_test)` test months finds no significant difference (`r p_value_sentence(dm_squared$p.value)` for squared errors and `r p_value_sentence(dm_absolute$p.value)` for absolute errors). On accuracy alone, the two are tied.
 
-We give priority to RMSE, and therefore to ARIMA, for four reasons:
+We give priority to RMSE, and therefore to ARIMA, for three reasons:
 
-1. **The decision is made in pesos.** RMSE is in PHP/kg, the unit of the budget. The price stays between about 10 and 19 PHP/kg, so MAPE's main advantage, comparing series on different scales, is not needed.
+1. **The decision is made in pesos.** RMSE is in PHP/kg, the unit of the budget. The price stays between `r sprintf("%.2f", min(price_monthly$price_php_kg))` and `r sprintf("%.2f", max(price_monthly$price_php_kg))` PHP/kg, so MAPE's main advantage, comparing series on different scales, is not needed.
 2. **Large misses are what hurt a budget.** RMSE penalizes them more than small ones, while MAPE weighs all errors equally.
-3. **The rule was set before seeing the results.** The report fixed lowest RMSE as the selection rule in advance. Switching criteria after seeing the numbers would be choosing the metric to fit the answer.
-4. **ARIMA's uncertainty is more trustworthy.** ARIMA's residuals pass the Ljung-Box test (see below). The seasonal naive residuals are strongly autocorrelated (table above), so its prediction intervals rest on a model that leaves predictable structure unexplained. In 2025 alone, the seasonal naive 95% intervals happened to contain `r h_model_choice$coverage_95[1]` of the 12 actual prices, against `r h_model_choice$coverage_95[3]` for ARIMA, so this argument comes from the residual check, not from one year's coverage. Its 2025 errors also depend on a single unusual month: it repeated June 2024's 18.60 PHP/kg for June 2025, a price that fell to 14.58 PHP/kg the following month.
+3. **ARIMA's residuals behave like white noise; the seasonal naive residuals do not.** ARIMA's residuals pass the Ljung-Box test (see below), while the seasonal naive residuals are strongly autocorrelated (table above), so the seasonal naive model leaves predictable structure unexplained. This is an argument from the training years, not from 2025: in the 2025 test months, ARIMA's prediction intervals did worse. Its 80% interval held `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices, against `r snaive_inside_80` for seasonal naive, and its 95% interval held `r sum(h_test_months$inside_95)`, against `r h_model_choice$coverage_95[1]` (tables above). The seasonal naive model's 2025 errors also depend on a single unusual month: it repeated June 2024's `r sprintf("%.2f", price_jun_2024)` PHP/kg for June 2025, a price that fell to `r sprintf("%.2f", price_jul_2024)` PHP/kg the following month.
 
 **A caveat to state in the defense.** ARIMA under-forecast every month of 2025 (mean error +`r sprintf("%.2f", h_model_choice$mean_error[3])` PHP/kg; actual price minus forecast), because prices recovered faster than a random-walk-like model expects. We therefore present its forecast as a central value with an interval, not as a point prediction.
 
@@ -1961,7 +2056,7 @@ tibble(test = ljung_box$method,
 ```
 
 - **Ljung-Box test.** Q* = `r sprintf("%.2f", ljung_box$statistic)`, df = `r ljung_box$parameter`, `r p_value_sentence(ljung_box$p.value)`, so we do not reject "no autocorrelation". The ARIMA residuals behave like white noise.
-- **Residual plots (Figure H4).** The residuals vary around 0 with no trend, and the histogram is roughly bell-shaped. One clear outlier stands out: July 2024 (about -3.9 PHP/kg), when the price fell from 18.60 to 14.58 PHP/kg in one month. One ACF bar, at lag 11, is outside the limits (0.28). One bar in 36 is about what chance alone produces at a 5% limit, and the overall Ljung-Box test is not significant.
+- **Residual plots (Figure H4).** The residuals vary around 0 with no trend, and the histogram is roughly bell-shaped. One clear outlier stands out: July 2024 (about `r sprintf("%.1f", window(residuals(fit_arima), start = c(2024, 7), end = c(2024, 7)))` PHP/kg), when the price fell from `r sprintf("%.2f", price_jun_2024)` to `r sprintf("%.2f", price_jul_2024)` PHP/kg in one month. One ACF bar, at lag `r which.max(abs(acf(residuals(fit_arima), lag.max = 36, plot = FALSE)$acf[-1]))`, is outside the limits (`r sprintf("%.2f", acf(residuals(fit_arima), lag.max = 36, plot = FALSE)$acf[12])`). One bar in 36 is about what chance alone produces at a 5% limit, and the overall Ljung-Box test is not significant.
 - **Verdict.** The model has captured the predictable structure in the price series.
 - **A caution.** The chosen model, `r forecast_arima$method`, is close to a random walk: its two seasonal coefficients are small relative to their standard errors. In practice, it forecasts that next month's price will be near this month's.
 
@@ -2008,8 +2103,8 @@ forecast_table |>
 ```
 
 - **Central forecast.** The model expects the yellow corn farmgate price to stay roughly where it ended 2025 (`r sprintf("%.2f", price_last)` PHP/kg in `r format(max(price_monthly$date), "%B %Y")`): `r sprintf("%.2f", forecast_table$forecast[1])` PHP/kg in `r format(forecast_table$month[1], "%B %Y")` and `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg in `r format(forecast_table$month[12], "%B %Y")`. It predicts no clear rise or fall.
-- **Uncertainty.** This grows quickly. For `r format(forecast_table$month[1], "%B %Y")` the 95% interval is `r sprintf("%.2f", forecast_table$lower_95[1])` to `r sprintf("%.2f", forecast_table$upper_95[1])` PHP/kg (width `r sprintf("%.2f", forecast_table$width_95[1])`). By `r format(forecast_table$month[12], "%B %Y")` it is `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg (width `r sprintf("%.2f", forecast_table$width_95[12])`), which stretches from well below the lowest 2025 price (13.26 PHP/kg) to above the February 2023 peak (18.95 PHP/kg).
-- **How to use it.** Treat the forecast as **reliable for the next one to three months and as a planning range after that**. Plan budgets and buffer stocks for prices anywhere in the 80% band (`r sprintf("%.2f", forecast_table$lower_80[12])` to `r sprintf("%.2f", forecast_table$upper_80[12])` PHP/kg by December 2026). Refit the forecast each month as PSA publishes new prices. Recall too that the same model under-forecast every month of 2025.
+- **Uncertainty.** This grows quickly. For `r format(forecast_table$month[1], "%B %Y")` the 95% interval is `r sprintf("%.2f", forecast_table$lower_95[1])` to `r sprintf("%.2f", forecast_table$upper_95[1])` PHP/kg (width `r sprintf("%.2f", forecast_table$width_95[1])`). By `r format(forecast_table$month[12], "%B %Y")` it is `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg (width `r sprintf("%.2f", forecast_table$width_95[12])`), which stretches from well below the lowest 2025 price (`r sprintf("%.2f", min(price_test))` PHP/kg) to above the `r format(price_peak$date, "%B %Y")` peak (`r sprintf("%.2f", price_peak$price_php_kg)` PHP/kg).
+- **How to use it.** Treat the forecast as **a planning range from the first month on, not as a reliable single value**. In the 2025 test, ARIMA's error grew quickly: `r sprintf("%.1f", h_test_months$error_pct[1])`% in January, `r sprintf("%.1f", h_test_months$error_pct[2])`% in February and `r sprintf("%.1f", h_test_months$error_pct[3])`% in March (table "ARIMA forecast errors in the 2025 test months" above). Its 80% interval held only `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices, where about `r round(0.8 * length(price_test))` would be expected, and its 95% interval held `r sum(h_test_months$inside_95)`. Plan budgets and buffer stocks on the **95% interval** (`r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg by `r format(forecast_table$month[12], "%B %Y")`), not the 80% interval. Refit the forecast each month as PSA publishes new prices. Recall too that the same model under-forecast every month of 2025.
 
 # Part I. Recommendations and Limitations
 
@@ -2079,7 +2174,11 @@ results_summary <- tribble(
     "Unequal variance was handled with robust SEs; no conclusion changed, but the rainfall effect is fragile.",
     "Useful first screen for provinces likely below the national yield (high specificity); misses some above-national ones.",
     "The island-group gap is not explained by rainfall, so other factors must explain it.",
-    "Expect prices near 15 PHP/kg in 2026, but budget for a wide range (about 11 to 19 PHP/kg by December)."
+    paste0("Expect prices near ", sprintf("%.0f", forecast_table$forecast[12]), " PHP/kg in ",
+           format(forecast_table$month[12], "%Y"), ", but budget for a wide range (about ",
+           sprintf("%.0f", forecast_table$lower_95[12]), " to ",
+           sprintf("%.0f", forecast_table$upper_95[12]), " PHP/kg by ",
+           format(forecast_table$month[12], "%B"), ").")
   ))
 
 kable(results_summary,
@@ -2089,8 +2188,16 @@ kable(results_summary,
 
 ## Recommendations
 
+```{r i-lowest-urea}
+# The four regions with the lowest urea application rate in 2024 (D5).
+lowest_urea_2024 <- fert_region_year |>
+  filter(year == 2024) |>
+  arrange(fert_urea) |>
+  slice_head(n = 4)
+```
+
 1. **Put yellow corn yield support in the Visayas first.** The Visayas has the lowest mean yellow corn yield, `r sprintf("%.2f", c2_group_means$mean_yield[2])` t/ha against `r sprintf("%.2f", c2_group_means$mean_yield[1])` t/ha in Luzon (Part C, Test 2; summary row "C, test 2"). The gap is unchanged after adjusting for rainfall (Part G). Support should therefore target factors other than rainfall, such as inputs, seed and irrigation, and begin with field assessments to find the cause.
-2. **Pilot higher fertilizer use in the lowest-use regions, and measure the result.** Urea is the predictor most strongly associated with yield: `r sprintf("%+.3f", b[["fert_urea"]])` t/ha per additional 50-kg bag/ha (Part D), and OR `r sprintf("%.2f", odds_ratios["fert_urea", "OR"])` for an above-national yield (Part F). In 2024 the lowest regional urea rates were in Central Visayas (0.60 bags/ha), Davao Region (1.00), the Negros Island Region (1.05) and Eastern Visayas (1.11) (D5). This is an association from regional data, so the program should test it with demonstration plots in these regions before scaling up subsidies.
+2. **Pilot higher fertilizer use in the lowest-use regions, and measure the result.** Among the inputs, urea is the one most strongly associated with yield (only croptype matters more in the regression): `r sprintf("%+.3f", b[["fert_urea"]])` t/ha per additional 50-kg bag/ha (Part D), and OR `r sprintf("%.2f", odds_ratios["fert_urea", "OR"])` for an above-national yield (Part F). In 2024 the lowest regional urea rates were in Central Visayas (`r sprintf("%.2f", lowest_urea_2024$fert_urea[1])` bags/ha), Davao Region (`r sprintf("%.2f", lowest_urea_2024$fert_urea[2])`), the Negros Island Region (`r sprintf("%.2f", lowest_urea_2024$fert_urea[3])`) and Eastern Visayas (`r sprintf("%.2f", lowest_urea_2024$fert_urea[4])`) (D5). This is an association from regional data, so the program should test it with demonstration plots in these regions before scaling up subsidies.
 3. **Do not use rainfall at the provincial capital to plan yields.** Rainfall is weakly related to yield (Spearman rho = `r sprintf("%.2f", c3_results$estimate[2])` for white and `r sprintf("%.2f", c3_results$estimate[4])` for yellow corn, Part C). It is not significant in the regression (`r p_value_sentence(final_summary$coefficients["rain_100mm", 4])`, Part D) or in the ANCOVA (Part G). Farm-level rainfall or irrigation data would be needed before weather enters planning.
 4. **Use the logistic model as a first screen, then confirm in the field.** It is `r sprintf("%.1f", 100 * logistic_metrics$accuracy[1])`% accurate, with a specificity of `r sprintf("%.3f", logistic_metrics$specificity[1])` (Part F), so it can shortlist provinces that are probably below the national yield. Its sensitivity fell to `r sprintf("%.3f", logistic_metrics$sensitivity[2])` in 2010-2014, so it should not be the only basis for allocating support.
 5. **Budget for a range of yellow corn prices in 2026, not a single value.** The forecast is about `r sprintf("%.2f", forecast_table$forecast[12])` PHP/kg by `r format(forecast_table$month[12], "%B %Y")`, but the 95% interval runs from `r sprintf("%.2f", forecast_table$lower_95[12])` to `r sprintf("%.2f", forecast_table$upper_95[12])` PHP/kg (Part H; summary row "H"). The forecast should be updated monthly.
@@ -2100,7 +2207,7 @@ kable(results_summary,
 - **Data quality.**
   - Weather is measured at each province's capital, not across its corn farms. This matters most in large or mountainous provinces.
   - Fertilizer use (D5) is a **regional** average rate in 50-kg bags per hectare, given to every province in the region. Provinces within a region cannot differ in fertilizer in our data.
-  - PSA's "All Grades" total adds the four major grades, which are in bags/ha, to "Others", which is in kg/ha. This is another reason the models use urea, not "All Grades".
+  - PSA's "All Grades" total is not the same sum over time. Up to 2021 it adds "Others", which is in kg/ha, to the four major grades, which are in bags/ha. From 2022 it leaves "Others" out (Part A). This is another reason the models use urea, not "All Grades".
   - BARMM fertilizer is missing for 2017 and 2021, and Davao City and Zamboanga City have no weather data.
 - **The sample.**
   - The same provinces appear in every year and in both croptypes, so the rows are not fully independent. p-values may be somewhat too small, and the random 70/30 split puts the same provinces in the training and test sets.
@@ -2112,7 +2219,7 @@ kable(results_summary,
   - The logistic threshold did not transfer well to 2010-2014.
 - **Forecast uncertainty.**
   - The 95% forecast interval is `r sprintf("%.2f", forecast_table$width_95[12])` PHP/kg wide by `r format(forecast_table$month[12], "%B %Y")`.
-  - The model was tested on only 12 months, and the seasonal naive model was statistically just as accurate.
+  - The model was tested on only `r length(price_test)` months, and the seasonal naive model was statistically just as accurate. In those months its 80% interval held only `r sum(h_test_months$inside_80)` of the `r length(price_test)` actual prices.
   - The model uses past prices only. It cannot anticipate import policy, typhoons or feed demand.
 
 ## Future work
@@ -2208,11 +2315,11 @@ for (package in packages_cited) {
 **Tools and purposes.** We used AI tools as assistants, not as authors of our analysis:
 
 - **[GROUP TO CONFIRM FROM AI_USE_LOG.md: list each AI tool the members used while building the code (for example ChatGPT, Gemini, Copilot or Codex), with what it was used for, such as R syntax, debugging error messages, or ggplot2 formatting.]**
-- **Claude (Anthropic, model Claude Opus 5.5)**, in December 2026, was used to review the finished repository and draft the written interpretations in this report and the dashboard. It also verified the fertilizer unit against PSA's OpenSTAT metadata and prepared the slides.
+- **Claude (Anthropic, model Claude Opus 5.5)**, in December 2026, was used to review the finished repository and draft the written interpretations in this report and the dashboard. It also verified the fertilizer unit against PSA's OpenSTAT metadata and prepared the slides. Later, it applied a list of corrections found in review to that text, the dashboard, the data dictionary and the slides, and replaced the remaining typed results with inline R code.
 
-**What the AI did not do.** It did not generate, alter or impute any data. Every dataset was downloaded from PSA, NASA POWER and OCHA, and the raw files in `data/raw/` are unchanged. It did not choose the statistical results. Every number in this report is computed by the R code when the report is knitted, and the drafted text refers to those computed values through inline R code, not typed numbers.
+**What the AI did not do.** It did not generate, alter or impute any data. Every dataset was downloaded from PSA, NASA POWER and OCHA, and the raw files in `data/raw/` are unchanged. It did not choose the statistical results. Every result in this report is computed by the R code when the report is knitted, and the drafted text quotes those results through inline R code, not typed numbers.
 
-**How the work was checked.** The report was knitted from a fresh R session (R 4.3.3), and each drafted interpretation was compared with the tables and figures it refers to. **[GROUP TO CONFIRM: how each member reviewed and edited the drafted text before submission.]** We remain responsible for every interpretation and recommendation in this report.
+**How the work was checked.** The report was knitted from a fresh R session (R `r getRversion()`), and each drafted interpretation was compared with the tables and figures it refers to. **[GROUP TO CONFIRM: how each member reviewed and edited the drafted text before submission.]** We remain responsible for every interpretation and recommendation in this report.
 
 ## Session information
 
